@@ -1,0 +1,35 @@
+# dusk
+
+A small night-light daemon for **Wayland** and **X11**.
+
+Dusk warms the screen on a schedule.  It speaks the compositor's
+`wlr-gamma-control-unstable-v1` protocol on Wayland and RandR on X11, fades both
+ends of the schedule, and restores the original gamma table when it exits.
+
+It is a standalone program: no shell library, no socket, and no compile-time
+dependency on WheLK.  A host changes the setting by starting dusk with different
+arguments; that is the whole contract.
+
+## Build and run
+
+GTK4/GLib development files, `pkg-config`, Wayland and libxcb are needed.
+
+```sh
+cargo build --release
+target/release/dusk --enabled --temperature 3400 \
+    --start 19:00 --end 07:00 --transition 30
+```
+
+`dusk --help` lists every option.  `dusk --print-config` prints the normalized
+configuration without touching the display.
+
+## Packaging
+
+```sh
+nix-build -E 'with import <nixpkgs> {}; callPackage ./default.nix {}'
+guix time-machine --channels=channels.scm -- build -f guix.scm
+```
+
+## Licence
+
+MIT.
