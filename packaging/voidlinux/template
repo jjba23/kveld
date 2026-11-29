@@ -28,7 +28,7 @@ license="MIT"
 homepage="https://github.com/jjba23/kveld"
 changelog="https://raw.githubusercontent.com/jjba23/kveld/trunk/NEWS.org"
 distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
-checksum=f2595755b7e666f2f6bd8fb35c620ca79d4eb474cb111dacfab240b0dcb063e0
+checksum=abc4497a52a70fb35a610abcd7b1b8ef1cec04c09e9da287ce3ebd3bc306ee3f
 
 do_install() {
 	# scripts/install.sh stages the binary, the (kveld config) settings
