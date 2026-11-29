@@ -16,7 +16,7 @@
 #
 
 Name:           kveld
-Version:        0.3.0
+Version:        0.3.1
 Release:        0
 Summary:        Night-light daemon for Wayland and X11, configured in GNU Guile Scheme
 License:        MIT
@@ -92,6 +92,12 @@ scripts/install.sh --prefix /usr --destdir %{buildroot} --no-build
 %{_datadir}/guile/site/3.0/kveld
 
 %changelog
+* Sun Nov 29 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.3.1
+- New upstream release: packaging for six distributions
+- packaging/ carries the debhelper source package, the xbps-src template, the
+  PKGBUILD and this spec, and all four stage the tree scripts/install.sh
+  produces
+- scripts/distro-build.sh builds each recipe in its distribution's container
 * Sun Nov 29 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.3.0
 - Initial package: the daemon and the (kveld config) settings language, staged
   by scripts/install.sh
