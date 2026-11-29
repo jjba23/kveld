@@ -31,10 +31,12 @@ BuildRequires:  pkgconfig(guile-3.0)
 BuildRequires:  pkgconfig(wayland-client)
 BuildRequires:  pkgconfig(xcb)
 BuildRequires:  rust
-Requires:       gtk4
+# The shared libraries are rpm's to name: its ELF dependency generator
+# writes the soname requires, and the package that provides one is called
+# libgtk-4-1 on openSUSE and gtk4 on Fedora.  The two here are the
+# runtime pieces that carry no soname.
 Requires:       guile
 Requires:       hicolor-icon-theme
-Requires:       libxcb1
 
 %description
 kveld warms the screen on a schedule: it adjusts the display's gamma through
@@ -51,7 +53,9 @@ name are involved.
 %autosetup
 
 %build
-cd %{name}-%{version}
+# rpm 4.20 and later extract into a per-package build directory and leave
+# the working directory there; older versions leave it one level above.
+[ -d %{name}-%{version} ] && cd %{name}-%{version} || true
 
 # `cargo build' fetches crates.io, which an OBS build cannot reach: vendor the
 # registry (the cargo_vendor service, or cargo vendor plus a .cargo/config.toml
@@ -59,12 +63,20 @@ cd %{name}-%{version}
 cargo build --release --locked --bin kveld
 
 %check
-cd %{name}-%{version}
+# rpm 4.20 and later extract into a per-package build directory and leave
+# the working directory there; older versions leave it one level above.
+[ -d %{name}-%{version} ] && cd %{name}-%{version} || true
 
+# The tests find the source tree's scheme/ through the debug build's
+# manifest directory; spell the path out for Guile as well, so the check
+# does not depend on which profile the test binary was built with.
+export GUILE_LOAD_PATH="$PWD/scheme${GUILE_LOAD_PATH:+:$GUILE_LOAD_PATH}"
 cargo test --locked
 
 %install
-cd %{name}-%{version}
+# rpm 4.20 and later extract into a per-package build directory and leave
+# the working directory there; older versions leave it one level above.
+[ -d %{name}-%{version} ] && cd %{name}-%{version} || true
 
 # One installer for every recipe: scripts/install.sh stages the binary, the
 # (kveld config) settings language, the documents, the artwork and the licence.
