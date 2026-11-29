@@ -6,22 +6,116 @@ Dusk warms the screen on a schedule.  It speaks the compositor's
 `wlr-gamma-control-unstable-v1` protocol on Wayland and RandR on X11, fades both
 ends of the schedule, and restores the original gamma table when it exits.
 
-It is a standalone program: no shell library, no socket, and no compile-time
-dependency on WheLK.  A host changes the setting by starting dusk with different
-arguments; that is the whole contract.
+It is a standalone program: no shell library, no socket to a shell, and no
+compile-time dependency on WheLK.  Dusk configures itself from its own Guile
+Scheme file with libguile, so a session can start it with no arguments, and the
+running daemon is flipped by `dusk --toggle` — never by rewriting that file.
 
 ## Build and run
 
-GTK4/GLib development files, `pkg-config`, Wayland and libxcb are needed.
+GTK4/GLib and Guile 3.0 development files, `pkg-config`, Wayland and libxcb are
+needed.
 
 ```sh
 cargo build --release
+target/release/dusk                       # read ~/.config/dusk/settings.scm
+target/release/dusk --print-config        # what that file means, headless
+```
+
+An invocation written for the argument-only dusk of 0.1 still works, and a flag
+wins over the file:
+
+```sh
 target/release/dusk --enabled --temperature 3400 \
     --start 19:00 --end 07:00 --transition 30
 ```
 
-`dusk --help` lists every option.  `dusk --print-config` prints the normalized
-configuration without touching the display.
+`dusk --help` lists every option.
+
+## The settings file
+
+The file is `$XDG_CONFIG_HOME/dusk/settings.scm` (`~/.config/dusk/settings.scm`
+when that variable is unset), or the path `--config PATH` names.  It is Scheme,
+evaluated in dusk's own process:
+
+```scheme
+(use-modules (dusk config))
+
+(dusk!
+ #:enabled? #t            ; #t warms the screen, #f leaves it neutral
+ #:mode 'scheduled        ; 'scheduled follows start/end, 'always stays warm
+ #:temperature 3400       ; kelvin, 1000..6500; lower is warmer
+ #:start "19:00"          ; when the fade begins
+ #:end "07:00"            ; when the fade has finished
+ #:transition 30)         ; minutes the fade takes, 0..1440
+```
+
+Every key:
+
+| Key             | Values                                       | Default    |
+|-----------------|----------------------------------------------|------------|
+| `#:enabled?`    | `#t`, `#f`                                   | `#f` (off) |
+| `#:mode`        | `'scheduled`, `'always`                      | `'scheduled` |
+| `#:temperature` | kelvin, 1000..6500 (clamped)                 | `3400`     |
+| `#:start`       | `"HH:MM"`, or minutes since midnight         | `"19:00"`  |
+| `#:end`         | `"HH:MM"`, or minutes since midnight         | `"07:00"`  |
+| `#:transition`  | minutes, 0..1440 (clamped)                   | `30`       |
+
+- A key the file leaves out keeps dusk's default, which is the same value the
+  command line defaults to.
+- `#f` means *unset*, exactly as leaving the key out does — so
+  `#:temperature #f` is 3400 K.
+- A keyword this version does not know is ignored, so one file can be read by
+  two versions of dusk.  A value of the wrong type is treated as unset.
+- `start` equal to `end` means the schedule never goes neutral.
+- Fades are at both ends: strength climbs from the start and falls towards the
+  end, meeting at half strength in the middle when the transition fills the
+  window.
+
+A missing file is not an error: the command line and the defaults decide.  A file
+that raises is reported and the filter keeps what it has — a typo cannot turn the
+screen neutral.
+
+The file is watched.  Saving it applies the new policy to the running daemon;
+`--config`'s directory is watched rather than the file, so an editor that writes
+a temporary file and renames it over the settings file is picked up too.
+
+## Flipping the running filter: `--toggle`
+
+```sh
+dusk --toggle      # prints "dusk: filter disabled" or "dusk: filter enabled"
+```
+
+`--toggle` is the verb a shell or a keybinding calls.  It never rewrites the
+settings file: it asks the daemon that is already running to flip its filter, in
+place, over a Unix domain socket at
+`$XDG_RUNTIME_DIR/dusk/control.sock` (a per-user directory under `$TMPDIR` when
+the session has no runtime directory).  The directory is mode `0700`, the socket
+is mode `0600`, and every connection's peer uid is checked with `SO_PEERCRED`.
+
+One line each way:
+
+```text
+-> toggle
+<- ok enabled        (or "ok disabled", or "error <reason>")
+```
+
+With no daemon running there is nothing to toggle: `dusk --toggle` says so and
+exits non-zero.  A toggle is runtime state, so saving the settings file replaces
+it with whatever the file says.  A daemon started twice binds the socket once:
+the second one reports that another dusk is answering, keeps its filter, and
+runs without a control socket.
+
+## Where `(dusk config)` comes from
+
+`(use-modules (dusk config))` is found on the first of these that exists:
+
+1. `$DUSK_SCHEME_DIR`, for a build that is not installed;
+2. `share/guile/site/3.0` beside the executable's prefix;
+3. the checkout's own `scheme/` directory, in debug builds only;
+4. `/usr/share/guile/site/3.0`.
+
+The working directory is never one of them.
 
 ## Packaging
 
@@ -29,6 +123,9 @@ configuration without touching the display.
 nix-build -E 'with import <nixpkgs> {}; callPackage ./default.nix {}'
 guix time-machine --channels=channels.scm -- build -f guix.scm
 ```
+
+Both install the binary, `scheme/dusk` as
+`share/guile/site/3.0/dusk`, and the documentation.
 
 ## Licence
 

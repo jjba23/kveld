@@ -6,6 +6,7 @@
              (gnu)
              (gnu packages)
              (gnu packages gtk)
+             (gnu packages guile)
              (gnu packages pkg-config)
              (gnu packages rust)
              (gnu packages xorg)
@@ -19,6 +20,7 @@
        gcc-toolchain
        pkg-config
        gtk
+       guile
        wayland
        libxcb
        coreutils

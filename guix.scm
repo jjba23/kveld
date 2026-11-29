@@ -10,6 +10,7 @@
              (guix build-system cargo)
              ((guix licenses)
               #:prefix license:)
+             (gnu packages guile)
              (gnu packages gtk)
              (gnu packages pkg-config)
              (gnu packages xorg))
@@ -20,7 +21,7 @@
 (define-public dusk
   (package
     (name "dusk")
-    (version "0.1.0")
+    (version "0.2.0")
     (source
      (local-file %source-dir
                  #:recursive? #t
@@ -37,18 +38,35 @@
              (when tests?
                (setenv "HOME" (getcwd))
                (setenv "XDG_RUNTIME_DIR" (getcwd))
-               (invoke "cargo" "test" "--locked")))))))
+               (invoke "cargo" "test" "--locked"))))
+         (replace 'install
+           (lambda* (#:key outputs #:allow-other-keys)
+             (let ((out (assoc-ref outputs "out")))
+               (install-file "target/release/dusk"
+                             (string-append out "/bin"))
+               (copy-recursively "scheme/dusk"
+                                 (string-append out
+                                                "/share/guile/site/3.0/dusk"))
+               (install-file "README.org"
+                             (string-append out "/share/doc/dusk"))
+               (install-file "NEWS.org"
+                             (string-append out "/share/doc/dusk"))
+               (install-file "LICENSE"
+                             (string-append out "/share/licenses/dusk"))))))))
     (native-inputs (list pkg-config))
     (inputs
      (append
       (cargo-inputs-from-lockfile "Cargo.lock")
-      (list gtk libxcb)))
+      (list gtk guile libxcb)))
     (home-page "https://github.com/jjba23/dusk")
     (synopsis "Night-light daemon for Wayland and X11")
     (description
      "Dusk warms the screen on a schedule.  It uses the compositor's
 wlr-gamma-control protocol on Wayland and RandR on X11, fades both ends of the
-schedule, and restores the original gamma table when it exits.")
+schedule, and restores the original gamma table when it exits.  It reads its own
+Scheme settings file with libguile, so it is configured by `(dusk config)` in
+$XDG_CONFIG_HOME/dusk/settings.scm rather than by a shell, and a running daemon
+can be flipped with `dusk --toggle` over a per-user control socket.")
     (license license:expat)))
 
 dusk

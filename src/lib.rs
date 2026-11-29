@@ -12,16 +12,24 @@
 //! and the display backends carry the table to the server.  [`runtime`] owns
 //! the clock, [`backend`] picks the Wayland or RandR implementation, and the
 //! parts that can be tested without a monitor stay free of both.
+//!
+//! [`settings`] is the daemon's own configuration: a Scheme file that libguile
+//! evaluates in this process, so dusk needs no shell to tell it what to do.
+//! [`control`] is the socket `dusk --toggle` reaches a running daemon on.
 
 use gtk4 as gtk;
 
 mod backend;
+pub mod control;
+mod guile;
 pub mod runtime;
+pub mod settings;
 mod wayland;
 mod x11;
 
 pub use backend::{Choice, Platform, choice};
 pub use runtime::{start, stop, update};
+pub use settings::Settings;
 
 /// Remove a GLib source by id.  A source that already fired is a no-op.
 pub(crate) fn remove_source(source: gtk::glib::SourceId) {

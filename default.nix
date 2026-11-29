@@ -8,13 +8,14 @@
   rustPlatform,
   pkg-config,
   gtk4,
+  guile,
   wayland,
   libxcb,
 }:
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "dusk";
-  version = "0.1.0";
+  version = "0.2.0";
 
   src = lib.cleanSourceWith {
     src = ./.;
@@ -31,7 +32,12 @@ rustPlatform.buildRustPackage (finalAttrs: {
   cargoLock.lockFile = ./Cargo.lock;
 
   nativeBuildInputs = [ pkg-config ];
-  buildInputs = [ gtk4 wayland libxcb ];
+  buildInputs = [
+    gtk4
+    guile
+    wayland
+    libxcb
+  ];
 
   doCheck = true;
 
@@ -43,8 +49,21 @@ rustPlatform.buildRustPackage (finalAttrs: {
     runHook postCheck
   '';
 
+  installPhase = ''
+    runHook preInstall
+
+    install -Dm755 target/release/dusk $out/bin/dusk
+    install -d $out/share/guile/site/3.0
+    cp -R scheme/dusk $out/share/guile/site/3.0/dusk
+    install -Dm644 README.org $out/share/doc/dusk/README.org
+    install -Dm644 NEWS.org $out/share/doc/dusk/NEWS.org
+    install -Dm644 LICENSE $out/share/licenses/dusk/LICENSE
+
+    runHook postInstall
+  '';
+
   meta = with lib; {
-    description = "A night-light daemon for Wayland and X11";
+    description = "A night-light daemon for Wayland and X11, configured by its own Scheme file";
     homepage = "https://github.com/jjba23/dusk";
     license = licenses.mit;
     platforms = platforms.linux;
