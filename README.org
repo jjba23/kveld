@@ -10,13 +10,8 @@ your screen.  It is a small night-light daemon for *Wayland and X11*: it warms
 your display on a schedule, fades both ends of that schedule so the change never
 jars, and hands the gamma table back the moment it exits.
 
-[[https://img.shields.io/badge/license-MIT-2f7d4f.svg]]
-[[https://img.shields.io/badge/rust-1.92%2B-f0a05a.svg]]
-[[https://img.shields.io/badge/guile-3.0-ffcb3d.svg]]
-[[https://img.shields.io/badge/wayland-wlr--gamma--control-3f6fb5.svg]]
-[[https://img.shields.io/badge/x11-randr-6a6a9a.svg]]
-[[https://img.shields.io/badge/packaged%20for-Guix%20%7C%20Nix-5b8dd6.svg]]
-[[https://img.shields.io/badge/version-0.3.3-blueviolet.svg]]
+[[./badges/license-mit.svg]] [[./badges/rust-1.92+.svg]] [[./badges/guile-3.0.svg]] [[./badges/wayland-wlr-gamma-control.svg]] [[./badges/x11-randr.svg]]
+[[./badges/packaged-guix-nix.svg]] [[./badges/version-0.3.3.svg]]
 
 * At a glance
 
