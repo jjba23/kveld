@@ -1,0 +1,10 @@
+kveld (0.3.0-1) unstable; urgency=medium
+
+  * Initial packaging.  The package installs the daemon, the (kveld config)
+    settings language, the README, the NEWS, the artwork and the licence.
+  * The GTK 4 stack, Guile, the Wayland client and libxcb are dependencies
+    rather than recommendations: the daemon adjusts gamma through
+    wlr-gamma-control on Wayland and through RandR on X11, and both halves are
+    compiled into one binary.
+
+ -- Josep Bigorra <jjbigorra@gmail.com>  Sun, 29 Nov 2026 13:18:00 +0100

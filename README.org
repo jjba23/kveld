@@ -93,6 +93,12 @@ sudo dnf install cargo gcc make pkgconf-pkg-config gtk4-devel \
     guile30-devel wayland-devel libxcb-devel
 #+end_src
 
+On Void:
+
+#+begin_src sh
+sudo xbps-install gtk4-devel guile-devel wayland-devel libxcb-devel pkg-config rust
+#+end_src
+
 ** Runtime requirements
 
 - A Linux session with a display server kveld can warm:
@@ -110,8 +116,8 @@ sudo dnf install cargo gcc make pkgconf-pkg-config gtk4-devel \
 * Installation
 
 kveld is not published on crates.io (=publish = false=), so there is no
-=cargo install=.  Pick whichever of the three fits your machine — they all
-install the same binary, the same =scheme/kveld= module, and the documentation.
+=cargo install=.  Pick whichever of these fits your machine — they all install
+the same binary, the same =scheme/kveld= module, and the documentation.
 
 ** From source, into your home directory
 
@@ -183,6 +189,145 @@ environment.systemPackages = [ (pkgs.callPackage ./kveld { }) ];
 Both the Guix package and the Nix derivation install the binary, =scheme/kveld=
 as =share/guile/site/3.0/kveld=, and =README.org=, =NEWS.org=, =LICENSE= and the
 assets in =doc/= under the usual documentation directories.
+
+** With the installer
+
+=scripts/install.sh= builds the daemon and stages it with the settings language,
+the documents, the artwork and the licence — the same tree the package recipes
+install:
+
+#+begin_src sh
+scripts/install.sh --prefix ~/.local         # build (release) and install
+sudo scripts/install.sh --prefix /usr/local  # system-wide
+scripts/install.sh --prefix=/usr --destdir=/tmp/stage --no-build
+#+end_src
+
+| Flag             | What it does                                                |
+|------------------+-------------------------------------------------------------|
+| =--prefix DIR=   | install under =DIR= (default: =/usr/local=)                  |
+| =--destdir DIR=  | stage under =DIR=, as the Debian and Void recipes do         |
+| =--binary PATH=  | install this =kveld= instead of building one                 |
+| =--no-build=     | install the =target/release/kveld= that is already built     |
+
+** Debian and Ubuntu
+
+=packaging/debian= is a debhelper source package over the same tree.  dpkg
+expects its rules in =./debian=, so the build links that directory into the root
+for as long as it takes:
+
+#+begin_src sh
+sudo apt install build-essential cargo rustc pkg-config libgtk-4-dev \
+                 guile-3.0-dev libwayland-dev libxcb1-dev
+
+ln -s packaging/debian debian
+dpkg-buildpackage -b -uc -us       # -> ../kveld_0.3.0-1_amd64.deb
+rm debian
+
+sudo apt install ../kveld_0.3.0-1_amd64.deb
+#+end_src
+
+The package depends on both halves of the display stack — =libwayland-client=
+and =libxcb= — because one binary carries the Wayland and the X11 backends and
+picks between them at run time.  Two build-time caveats are worth repeating: the
+crate needs Rust 1.92 (edition 2024), and =cargo build= wants the crates.io
+registry, which a hermetic builder reaches only after =cargo vendor= and a
+=.cargo/config.toml= source replacement (then add =--offline= to the cargo
+commands in =packaging/debian/rules=).
+
+** Void Linux
+
+=packaging/voidlinux/template= is the =xbps-src= recipe.  kveld asks nothing of
+a session manager and nothing of D-Bus — it holds the screen's gamma table and
+gives it back — so it is the same daemon on Void as anywhere else, on Wayland
+(through =wlr-gamma-control=) and on X11 (through RandR).
+
+#+begin_src sh
+cp packaging/voidlinux/template ~/void-packages/srcpkgs/kveld/template
+cd ~/void-packages
+xgensum -i kveld             # writes the checksum of the release tarball
+./xbps-src pkg kveld
+xi -f kveld                  # as root
+#+end_src
+
+Start it the same way the next section shows for a compositor's startup file.
+On a Void desktop with no systemd, =~/.config/sway/config=, niri's
+=spawn-at-startup= or the =autostart= file of your session is the place for it;
+a user unit under =elogind= works too, but nothing in kveld needs one.
+
+** Arch Linux
+
+=packaging/arch/PKGBUILD= builds the same tree with the same installer.  Copy it
+to a scratch directory first: =makepkg= writes =src/=, =pkg/= and the package
+beside the PKGBUILD.
+
+#+begin_src sh
+mkdir -p /tmp/kveld-arch && cp packaging/arch/PKGBUILD /tmp/kveld-arch/
+cd /tmp/kveld-arch
+updpkgsums          # fills the checksum of the release tarball
+makepkg -si         # build, then install with pacman
+#+end_src
+
+Both the Wayland and the X11 backends are in the one binary, so =libxcb= is a
+dependency rather than an optional extra.
+
+** openSUSE and Fedora (an RPM)
+
+=packaging/opensuse/kveld.spec= is a plain RPM spec, with the rpmlint filters
+and the OBS =_service= beside it.  Locally, =rpmbuild= wants the archive in its
+own source directory:
+
+#+begin_src sh
+topdir=$(mktemp -d)
+mkdir -p "$topdir/SOURCES"
+git archive --format=tar.gz --prefix=kveld-0.3.0/ \
+    -o "$topdir/SOURCES/kveld-0.3.0.tar.gz" HEAD
+rpmbuild -bb --define "_topdir $topdir" packaging/opensuse/kveld.spec
+#+end_src
+
+On the [[https://build.opensuse.org][Open Build Service]] the =_service= does
+that step from the =trunk= tag, so nothing has to be packed by hand.  The spec
+is portable to Fedora — the build requirements are all =pkgconfig(...)= names.
+
+An OBS build has no network, so a build that would fetch crates.io vendors the
+registry first (the =cargo_vendor= service) and adds =--offline=.
+
+** Testing the packages on each distribution
+
+=scripts/distro-build.sh= builds every recipe in its own distribution, in a
+container, and installs the result the way that distribution installs one:
+
+#+begin_src sh
+scripts/distro-build.sh --list                 # debian ubuntu fedora opensuse arch void
+scripts/distro-build.sh                        # all six, one after another
+scripts/distro-build.sh --distro arch --distro debian
+#+end_src
+
+It needs =podman= or =docker= and nothing else: the toolchain, the build inputs
+and the runtime libraries are installed inside the image.  A run copies the
+working tree in -- not the tag -- so what is tested is what is about to be
+committed, and then:
+
+| Distribution    | What the run does                                                            |
+|-----------------+------------------------------------------------------------------------------|
+| Debian, Ubuntu  | =dpkg-buildpackage= from =packaging/debian=, then =apt install= of the result |
+| Fedora, openSUSE | =rpmbuild -bb= of =packaging/opensuse/kveld.spec=, then the distro's install  |
+| Arch            | =makepkg= of =packaging/arch/PKGBUILD= as an unprivileged user, then =pacman -U= |
+| Void            | the template's own build and install steps, with the packages it declares    |
+
+The last step is always the same: the installed =kveld= answers its headless
+checks -- =--version= and =--print-config= -- with no display
+and no compositor, which fails if the package did not carry its Scheme modules.
+Scheme modules.  Everything a run keeps is under =dist/containers/<distro>/=:
+the script that ran (=run.sh=), its log (=build.log=) and the package it built
+(=artifacts/=).
+
+#+begin_note
+Void is the one replay rather than a real =xbps-src= run: that needs a
+void-packages checkout of a gigabyte and a half, and a template gets the
+dependency names and the staging path wrong far more often than anything else.
+The run installs exactly the packages the template's =depends= names, so a wrong
+name fails here.
+#+end_note
 
 ** Start it with your session
 
@@ -608,6 +753,8 @@ kveld is one binary that is both the daemon and the command that talks to it.
 | =src/guile.rs=       | the libguile boundary (FFI declarations in =src/guile/sys.rs=)  |
 | =src/control.rs=     | the control socket, its protocol and its peer checks           |
 | =scheme/kveld/config.scm= | =(kveld config)=: the language a settings file imports    |
+| =packaging/= | the Debian, Void Linux, Arch and openSUSE recipes |
+| =scripts/install.sh=, =scripts/release.sh= | the one install path every recipe runs, and the release gate |
 
 A few decisions are worth knowing about, because they explain the behaviour you
 will see:

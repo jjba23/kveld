@@ -1,0 +1,42 @@
+# Template file for 'kveld'
+#
+# SPDX-License-Identifier: MIT
+# Copyright © Josep Bigorra <jjbigorra@gmail.com>
+#
+# kveld is a gamma daemon: it speaks wlr-gamma-control on Wayland and RandR
+# through libxcb on X11, and reads its own Scheme settings.  Void needs nothing
+# extra for it -- there is no session manager call, no D-Bus name and no unit
+# file in the crate -- so the recipe is the GTK stack, Guile and the two display
+# client libraries.
+#
+# Copy this file to void-packages/srcpkgs/kveld/template, fill the checksum with
+# `xgensum -i kveld`, then `./xbps-src pkg kveld`.  A template cannot hold the
+# checksum of the archive that would contain it, so it stays empty until the
+# release that ships this directory is tagged.
+pkgname=kveld
+version=0.3.0
+revision=1
+build_style=cargo
+hostmakedepends="pkg-config"
+makedepends="gtk4-devel guile-devel wayland-devel libxcb-devel"
+# libxcb is the X11 half: a Wayland-only machine still links it, and a session
+# on X11 needs it, so it is a dependency rather than an optional extra.
+depends="gtk4 guile libxcb"
+short_desc="Night-light daemon for Wayland and X11, configured in GNU Guile Scheme"
+maintainer="Josep Bigorra <jjbigorra@gmail.com>"
+license="MIT"
+homepage="https://github.com/jjba23/kveld"
+changelog="https://raw.githubusercontent.com/jjba23/kveld/trunk/NEWS.org"
+distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
+checksum=
+
+do_install() {
+	# scripts/install.sh stages the binary, the (kveld config) settings
+	# language, the documents, the artwork and the licence: the same tree the
+	# Guix and Nix recipes install.  The cargo build style compiles into
+	# target/$RUST_TARGET/release, and --binary names that binary so nothing
+	# is compiled twice.  The documents and the licence arrive with it, so
+	# vdoc and vlicense would only copy the same bytes.
+	scripts/install.sh --prefix=/usr --destdir="${DESTDIR}" \
+		--binary="target/${RUST_TARGET}/release/${pkgname}"
+}

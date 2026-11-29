@@ -1,0 +1,4 @@
+addFilter("spelling-error .*Wayland")
+addFilter("spelling-error .*kveld")
+addFilter("spelling-error .*wlr")
+addFilter("spelling-error .*guile")

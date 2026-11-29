@@ -1,0 +1,66 @@
+# kveld -- a night-light daemon for Wayland and X11
+#
+# SPDX-License-Identifier: MIT
+# Copyright © Josep Bigorra <jjbigorra@gmail.com>
+
+# Maintainer: Josep Bigorra <jjbigorra@gmail.com>
+pkgname=kveld
+pkgver=0.3.0
+pkgrel=1
+pkgdesc="Night-light daemon for Wayland and X11, configured in GNU Guile Scheme"
+arch=('x86_64' 'aarch64')
+url="https://github.com/jjba23/kveld"
+license=('MIT')
+
+# libxcb is a hard dependency rather than an optional extra: one binary carries
+# the Wayland and the X11 backends and picks between them at run time.
+depends=(
+  'glib2'
+  'gtk4'
+  'guile'
+  'hicolor-icon-theme'
+  'libxcb'
+  'wayland'
+)
+
+makedepends=(
+  'cargo'
+  'pkgconf'
+  'rust'
+  'wayland-protocols'
+)
+
+# Nothing here is optional: kveld holds the screen's gamma table and gives it
+# back, and asks no session manager, no D-Bus name and no service for anything.
+
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+# A tarball cannot carry the checksum of itself: run `updpkgsums' in this
+# directory once the release that ships this PKGBUILD is tagged, and commit what
+# it writes.  SKIP is a placeholder until then, not a policy.
+sha256sums=('SKIP')
+
+build() {
+  cd "$srcdir/$pkgname-$pkgver"
+
+  # `cargo build' fetches crates.io.  A hermetic build vendors the registry
+  # first (cargo vendor, plus a .cargo/config.toml source replacement) and adds
+  # --offline here.
+  cargo build --locked --release --bin kveld
+}
+
+check() {
+  cd "$srcdir/$pkgname-$pkgver"
+
+  # The colour policy, the ramps, the schedule and the settings language are
+  # pure: no display server is needed to test them.
+  cargo test --locked
+}
+
+package() {
+  cd "$srcdir/$pkgname-$pkgver"
+
+  # One installer for every recipe: scripts/install.sh stages the binary, the
+  # (kveld config) settings language, the README, the NEWS, the artwork in doc/
+  # and the licence.
+  scripts/install.sh --prefix /usr --destdir "$pkgdir" --no-build
+}

@@ -1,0 +1,30 @@
+#!/usr/bin/make -f
+# kveld -- a night-light daemon for Wayland and X11
+#
+# SPDX-License-Identifier: MIT
+# Copyright © Josep Bigorra <jjbigorra@gmail.com>
+#
+# Cargo.toml asks for Rust 1.92 (edition 2024), which is newer than the rustc
+# in bookworm: build this package where cargo and rustc can satisfy
+# rust-version, from backports or from a toolchain installed beside the
+# distribution's own.  `cargo build' fetches crates.io; a hermetic build vendors
+# the registry first (cargo vendor, plus a .cargo/config.toml source
+# replacement) and adds --offline to the three cargo commands below.
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	cargo build --release --locked --bin kveld
+
+override_dh_auto_test:
+	cargo test --locked
+
+# scripts/install.sh stages the binary, the (kveld config) settings language,
+# the documents, the artwork and the licence -- the same tree the Guix and Nix
+# recipes install.
+override_dh_auto_install:
+	scripts/install.sh --prefix=/usr --destdir=$(CURDIR)/debian/kveld --no-build
+
+override_dh_auto_clean:
+	cargo clean
