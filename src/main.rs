@@ -1,17 +1,17 @@
-// dusk -- a night-light daemon for Wayland and X11
+// kveld -- a night-light daemon for Wayland and X11
 //
 // SPDX-License-Identifier: MIT
 // Copyright © Josep Bigorra <jjbigorra@gmail.com>
 
 //! The daemon's command line.
 //!
-//! Dusk reads one configuration, applies it and stays resident so the schedule
+//! Kveld reads one configuration, applies it and stays resident so the schedule
 //! can move through a fade.  The configuration comes from its own Scheme file
-//! (`$XDG_CONFIG_HOME/dusk/settings.scm`, or `--config PATH`), evaluated in this
-//! process by libguile: no shell has to start dusk with the right arguments.
+//! (`$XDG_CONFIG_HOME/kveld/settings.scm`, or `--config PATH`), evaluated in this
+//! process by libguile: no shell has to start kveld with the right arguments.
 //!
 //! A flag given here wins over the file, so an invocation written for the
-//! argument-only dusk of 0.1 keeps its behaviour, and a file that is saved while
+//! argument-only kveld of 0.1 keeps its behaviour, and a file that is saved while
 //! the daemon runs is applied without a restart.  `--toggle` flips the running
 //! daemon's filter over a per-user control socket and never touches the file.
 
@@ -26,14 +26,14 @@ use gtk::glib;
 use gtk::prelude::*;
 use gtk4 as gtk;
 
-use dusk::control::{self, Verb};
-use dusk::settings::{self, Settings};
-use dusk::{Config, MAX_TEMPERATURE, MIN_TEMPERATURE, Mode, parse_clock, runtime};
+use kveld::control::{self, Verb};
+use kveld::settings::{self, Settings};
+use kveld::{Config, MAX_TEMPERATURE, MIN_TEMPERATURE, Mode, parse_clock, runtime};
 
 const HELP: &str = "\
-dusk -- a night-light daemon for Wayland and X11
+kveld -- a night-light daemon for Wayland and X11
 
-Usage: dusk [OPTIONS]
+Usage: kveld [OPTIONS]
 
   --enabled                 Warm the screen according to the schedule
   --disabled                Leave the screen neutral (the default)
@@ -43,20 +43,20 @@ Usage: dusk [OPTIONS]
   --end HH:MM               Schedule end (default 07:00)
   --transition MINUTES      Fade length, 0..1440 (default 30)
   --config PATH             Read this Scheme settings file
-                            (default: $XDG_CONFIG_HOME/dusk/settings.scm)
+                            (default: $XDG_CONFIG_HOME/kveld/settings.scm)
   --toggle                  Flip the running daemon's filter and exit
   --print-config            Print the normalised configuration and exit
   -h, --help                Show this help
   -V, --version             Show the version
 
-The settings file is Scheme: `(use-modules (dusk config))` then
-`(dusk! #:enabled? #t #:temperature 3400 ...)`.  A key the file leaves out keeps
-dusk's own default, and a flag given on this command line wins over the file.
+The settings file is Scheme: `(use-modules (kveld config))` then
+`(kveld! #:enabled? #t #:temperature 3400 ...)`.  A key the file leaves out keeps
+kveld's own default, and a flag given on this command line wins over the file.
 The file is watched: a save is applied to the running daemon, and a file that
 raises is reported while the current filter stays.
 
-`dusk --toggle` talks to the daemon that is already running, over
-$XDG_RUNTIME_DIR/dusk/control.sock, and never rewrites the settings file.  With
+`kveld --toggle` talks to the daemon that is already running, over
+$XDG_RUNTIME_DIR/kveld/control.sock, and never rewrites the settings file.  With
 no daemon running it says so and exits non-zero.
 ";
 
@@ -69,7 +69,7 @@ fn main() -> ExitCode {
     let options = match Options::parse(std::env::args().skip(1)) {
         Ok(options) => options,
         Err(message) => {
-            eprintln!("dusk: {message}");
+            eprintln!("kveld: {message}");
 
             return ExitCode::from(2);
         }
@@ -82,7 +82,7 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         Action::Version => {
-            println!("dusk {}", env!("CARGO_PKG_VERSION"));
+            println!("kveld {}", env!("CARGO_PKG_VERSION"));
 
             ExitCode::SUCCESS
         }
@@ -98,7 +98,7 @@ fn print_config(options: &Options) -> ExitCode {
     let config = match options.load() {
         Ok(config) => config,
         Err(message) => {
-            eprintln!("dusk: {message}");
+            eprintln!("kveld: {message}");
 
             return ExitCode::FAILURE;
         }
@@ -128,12 +128,12 @@ fn toggle() -> ExitCode {
         Ok(answer) => {
             let state = answer.strip_prefix("ok ").unwrap_or(&answer);
 
-            println!("dusk: filter {state}");
+            println!("kveld: filter {state}");
 
             ExitCode::SUCCESS
         }
         Err(message) => {
-            eprintln!("dusk: {message}");
+            eprintln!("kveld: {message}");
 
             ExitCode::FAILURE
         }
@@ -204,7 +204,7 @@ impl Daemon {
         let settings = match Settings::open() {
             Ok(settings) => Some(settings),
             Err(message) => {
-                eprintln!("dusk: {message}; only the command line configures this run");
+                eprintln!("kveld: {message}; only the command line configures this run");
 
                 None
             }
@@ -227,14 +227,14 @@ impl Daemon {
             Ok(Some(config)) => self.overrides.apply(config),
             Ok(None) => {
                 eprintln!(
-                    "dusk: no settings file at {}; the command line and dusk's defaults decide",
+                    "kveld: no settings file at {}; the command line and kveld's defaults decide",
                     self.config_path.display()
                 );
 
                 self.overrides.apply(Config::default())
             }
             Err(message) => {
-                eprintln!("dusk: {message}; the filter uses dusk's defaults for now");
+                eprintln!("kveld: {message}; the filter uses kveld's defaults for now");
 
                 self.overrides.apply(Config::default())
             }
@@ -266,16 +266,16 @@ impl Daemon {
             Ok(Some(config)) => {
                 let config = self.overrides.apply(config);
 
-                eprintln!("dusk: {} reloaded", self.config_path.display());
+                eprintln!("kveld: {} reloaded", self.config_path.display());
 
                 self.use_config(config.clone());
                 runtime::update(config);
             }
             Ok(None) => eprintln!(
-                "dusk: {} is gone; the filter keeps what it has",
+                "kveld: {} is gone; the filter keeps what it has",
                 self.config_path.display()
             ),
-            Err(message) => eprintln!("dusk: {message}; the filter keeps what it has"),
+            Err(message) => eprintln!("kveld: {message}; the filter keeps what it has"),
         }
     }
 
@@ -291,7 +291,7 @@ impl Daemon {
 
         if !directory.is_dir() {
             eprintln!(
-                "dusk: {} does not exist, so a settings file saved there needs a restart",
+                "kveld: {} does not exist, so a settings file saved there needs a restart",
                 directory.display()
             );
 
@@ -305,7 +305,7 @@ impl Daemon {
             Ok(monitor) => monitor,
             Err(error) => {
                 eprintln!(
-                    "dusk: cannot watch {}: {error}; a saved settings file needs a restart",
+                    "kveld: cannot watch {}: {error}; a saved settings file needs a restart",
                     directory.display()
                 );
 
@@ -373,12 +373,12 @@ impl Daemon {
 
         match server {
             Ok(server) => {
-                eprintln!("dusk: control socket at {}", server.path().display());
+                eprintln!("kveld: control socket at {}", server.path().display());
 
                 *self.control.borrow_mut() = Some(server);
             }
             Err(message) => {
-                eprintln!("dusk: {message}; this daemon runs without a control socket")
+                eprintln!("kveld: {message}; this daemon runs without a control socket")
             }
         }
     }
@@ -405,7 +405,7 @@ impl Daemon {
             "disabled"
         };
 
-        eprintln!("dusk: toggle: the filter is {state}");
+        eprintln!("kveld: toggle: the filter is {state}");
 
         self.use_config(config.clone());
         runtime::update(config);
@@ -553,7 +553,7 @@ impl Options {
     fn load(&self) -> Result<Config, String> {
         if !self.config.is_file() {
             eprintln!(
-                "dusk: no settings file at {}; the command line and dusk's defaults decide",
+                "kveld: no settings file at {}; the command line and kveld's defaults decide",
                 self.config.display()
             );
 
@@ -660,7 +660,7 @@ mod tests {
             "--transition",
             "45",
             "--config",
-            "/tmp/dusk.scm",
+            "/tmp/kveld.scm",
         ])
         .expect("the flags parse");
 
@@ -675,7 +675,7 @@ mod tests {
                 transition_minutes: Some(45),
             }
         );
-        assert_eq!(options.config, PathBuf::from("/tmp/dusk.scm"));
+        assert_eq!(options.config, PathBuf::from("/tmp/kveld.scm"));
     }
 
     #[test]

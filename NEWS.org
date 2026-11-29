@@ -1,41 +1,79 @@
 #+title: Changelog and News 📰
 #+options: toc:nil
 
-All notable changes to dusk. Changes are listed per release, and within each
+All notable changes to kveld. Changes are listed per release, and within each
 release under what was added, changed or verified.
 
 This project adheres to [[https://semver.org/spec/v2.0.0.html][Semantic Versioning]].
 
 *[Unreleased]
 
+** v0.3.0 (2026-11-29)
+
+*** Renamed: the project is now kveld
+
+[[https://en.wiktionary.org/wiki/kveld][Kveld]] is Norwegian for *evening*, which is exactly what this daemon gives the
+screen.  Everything a user types or reads carries the new name:
+
+- the binary, the crate, the library and the Guile module: =kveld=, and
+  =(kveld config)=, which exports =(kveld! ...)= and =(kveld-settings)=;
+- the settings file: =$XDG_CONFIG_HOME/kveld/settings.scm=;
+- the control socket: =$XDG_RUNTIME_DIR/kveld/control.sock=, and the
+  =/tmp/kveld-UID= fallback when a session has no runtime directory;
+- =KVELD_SCHEME_DIR= (was =DUSK_SCHEME_DIR=), and =share/guile/site/3.0/kveld=
+  in the installed prefix.
+
+A settings file written for 0.2 is moved, not rewritten: move
+=~/.config/dusk/settings.scm= to =~/.config/kveld/settings.scm=, change the
+import to =(use-modules (kveld config))= and the call to =(kveld! ...)=.  The
+keys, their defaults, the schedule arithmetic and the command line are
+unchanged.
+
+A binary name, a settings path and a module name are all part of an interface,
+so this is a breaking change and 0.3.0 is where it lands.
+
+*** Added
+
+- *A face for the project.*  =doc/kveld-logo.svg= and =doc/kveld-banner.svg=,
+  with PNG renders beside them: a crescent above a warm screen, drawn for the
+  night shift.  Both are under the project's licence.
+- *A README that explains the program.*  Rewritten around what a newcomer
+  actually asks: what it is, what it needs, how to install it from source, from
+  Guix or from Nix, how to start it with the session, and how to toggle it from
+  a keybinding.  The settings reference, the fade arithmetic, the control
+  socket's protocol and the Scheme search path are all still documented in
+  full.
+- The packagers install =doc/= beside the documentation, so the banner in the
+  README also works from an installed prefix.
+
 ** v0.2.0 (2026-11-29)
 
 *** Added
 
-- *Dusk reads its own Scheme configuration.*  The daemon no longer needs a shell
-  to evaluate settings for it: `dusk --config PATH` evaluates a Scheme file with
+- *Kveld reads its own Scheme configuration.*  The daemon no longer needs a shell
+  to evaluate settings for it: `kveld --config PATH` evaluates a Scheme file with
   libguile and applies what it says.  The default is
-  =$XDG_CONFIG_HOME/dusk/settings.scm=, the language is =(dusk config)=, and the
+  =$XDG_CONFIG_HOME/kveld/settings.scm=, the language is =(kveld config)=, and the
   runtime is the one the rest of the family uses: a `Guile` handle created once
   on the main thread, every value that outlives a C call rooted with
   =scm_gc_protect_object=, a Scheme exception caught at the boundary, and a
   bounded walk over List/Alist/Number instead of a general-purpose marshaller.
-- The language: =(dusk! ...)= and an accessor, =(dusk-settings)=, that answers
-  the alist the Rust reader decodes.  The keys are exactly the settings dusk has:
+- The language: =(kveld! ...)= and an accessor, =(kveld-settings)=, that answers
+  the alist the Rust reader decodes.  The keys are exactly the settings kveld has:
   =#:enabled?=, =#:mode= (='scheduled= or ='always=), =#:temperature=,
   =#:start=, =#:end= and =#:transition=.  A key that is absent or =#f= keeps
-  dusk's own default, an unknown keyword is ignored, and a time of day may be
+  kveld's own default, an unknown keyword is ignored, and a time of day may be
   written as ="19:00"= or as minutes since midnight.
 - =--toggle=: the verb a shell or a keybinding calls.  A daemon that is already
   running flips its filter in place, over a Unix domain socket at
-  =$XDG_RUNTIME_DIR/dusk/control.sock= (mode 0600 in a 0700 directory, peer uid
+  =$XDG_RUNTIME_DIR/kveld/control.sock= (mode 0600 in a 0700 directory, peer uid
   checked with =SO_PEERCRED=).  The settings file is never rewritten.  With no
-  daemon running, =dusk --toggle= says so and exits non-zero.
+  daemon running, =kveld --toggle= says so and exits non-zero.
 - The settings file is watched, so a save is applied while the daemon stays
   resident.  The directory is watched rather than the file, because an editor
   that renames a temporary file over the settings file leaves a watch on the
   file pointing at an inode nobody will write again.
-- =DUSK_SCHEME_DIR=, and =share/guile/site/3.0/dusk= installed beside the
+- =KVELD_SCHEME_DIR=, and =share/guile/site/3.0/kveld= installed beside the
   binary, for a build that is not installed.  The working directory is never on
   the load path.
 - =NEWS.org=, and a =config= test binary (=harness = false=, because Guile is
@@ -54,26 +92,26 @@ This project adheres to [[https://semver.org/spec/v2.0.0.html][Semantic Versioni
 - The Guile development files are now a build requirement: =build.rs= probes
   =guile-3.0= with pkg-config, as the rest of the family does.
 - =default.nix=, =guix.scm= and =manifest.scm= know about Guile and install
-  =scheme/dusk=; =scripts/release.sh= keeps =guix.scm='s version in agreement
+  =scheme/kveld=; =scripts/release.sh= keeps =guix.scm='s version in agreement
   with =Cargo.toml= and =default.nix=.
 
 *** Fixed
 
 - A settings file read a second time no longer inherits the first read's answer:
-  the language's state is reset to dusk's defaults before every evaluation, so a
-  file that stops calling =(dusk!)= — or one that raises halfway through — falls
+  the language's state is reset to kveld's defaults before every evaluation, so a
+  file that stops calling =(kveld!)= — or one that raises halfway through — falls
   back to the defaults rather than to whatever the previous file said.
 
 *** Verified
 
 - =cargo fmt --all --check=, =cargo clippy --all-targets --offline -- -D
   warnings= and =cargo test --offline=: 18 unit tests and the =config= binary.
-- Headless =dusk --print-config= against a complete file, a missing file and a
+- Headless =kveld --print-config= against a complete file, a missing file and a
   broken file (=enabled=true mode=scheduled temperature=2700 start=20:30
   end=06:15 transition=45=, the defaults, and an error with exit code 1).
 - An end-to-end =--toggle= against a running daemon: it flipped to disabled and
   back, the daemon stayed resident, the socket was removed on SIGTERM, and a
-  =--toggle= afterwards reported that no dusk was running and exited 1.
+  =--toggle= afterwards reported that no kveld was running and exited 1.
 - A save of the settings file was applied to the running daemon — by truncation
   and by rename-over — a broken save was reported while the filter stayed, and a
-  second daemon reported that another dusk owns the socket.
+  second daemon reported that another kveld owns the socket.

@@ -1,4 +1,4 @@
-// dusk -- a night-light daemon for Wayland and X11
+// kveld -- a night-light daemon for Wayland and X11
 //
 // SPDX-License-Identifier: MIT
 // Copyright © Josep Bigorra <jjbigorra@gmail.com>
@@ -258,7 +258,7 @@ impl Dispatch<ZwlrGammaControlV1, u32> for State {
 
                 if !output.warned {
                     eprintln!(
-                        "dusk: the compositor refused gamma control for one \
+                        "kveld: the compositor refused gamma control for one \
                          output; another client may hold it, or the output has no gamma table"
                     );
                     output.warned = true;
@@ -380,7 +380,7 @@ impl Backend for WaylandBackend {
         drop(state);
 
         if self.connection.flush().is_err() {
-            eprintln!("dusk: could not flush a gamma update");
+            eprintln!("kveld: could not flush a gamma update");
         }
 
         true
@@ -430,7 +430,7 @@ fn gamma_table(ramp: GammaRamp) -> Option<OwnedFd> {
 /// A memfd with `bytes` of space, or an unlinked temporary file where a
 /// hardened runtime refuses memfd_create.
 fn gamma_fd(bytes: usize) -> Option<OwnedFd> {
-    let fd = unsafe { libc::memfd_create(c"dusk-gamma".as_ptr(), libc::MFD_CLOEXEC) };
+    let fd = unsafe { libc::memfd_create(c"kveld-gamma".as_ptr(), libc::MFD_CLOEXEC) };
 
     if fd >= 0 {
         let fd = unsafe { OwnedFd::from_raw_fd(fd) };
@@ -448,7 +448,7 @@ fn gamma_fd(bytes: usize) -> Option<OwnedFd> {
     std::process::id().hash(&mut hasher);
     Instant::now().hash(&mut hasher);
 
-    let path = std::env::temp_dir().join(format!("dusk-gamma-{:016x}", hasher.finish()));
+    let path = std::env::temp_dir().join(format!("kveld-gamma-{:016x}", hasher.finish()));
     let file = std::fs::File::options()
         .read(true)
         .write(true)

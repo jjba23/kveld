@@ -70,19 +70,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "75b325c5dbd37f80359721ad39aca5a29fb04c89279657cffdda8736d0c0b9d2"
 
 [[package]]
-name = "dusk"
-version = "0.2.0"
-dependencies = [
- "gtk4",
- "libc",
- "pkg-config",
- "tempfile",
- "wayland-client",
- "wayland-protocols-wlr",
- "x11rb",
-]
-
-[[package]]
 name = "equivalent"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -468,6 +455,19 @@ checksum = "cc4e190f5d26ca7051642629da2c52fc03bde85a03197c99408dcd291734c855"
 dependencies = [
  "equivalent",
  "hashbrown",
+]
+
+[[package]]
+name = "kveld"
+version = "0.3.0"
+dependencies = [
+ "gtk4",
+ "libc",
+ "pkg-config",
+ "tempfile",
+ "wayland-client",
+ "wayland-protocols-wlr",
+ "x11rb",
 ]
 
 [[package]]

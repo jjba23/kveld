@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"
+     role="img" aria-label="Kveld: a warm crescent moon on a night-blue badge">
+  <title>Kveld</title>
+  <defs>
+    <linearGradient id="night" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#131a33"/>
+      <stop offset="0.5" stop-color="#221a3c"/>
+      <stop offset="1" stop-color="#3a1e33"/>
+    </linearGradient>
+    <linearGradient id="moon" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff0d2"/>
+      <stop offset="0.55" stop-color="#ffc78a"/>
+      <stop offset="1" stop-color="#ff8f4d"/>
+    </linearGradient>
+    <linearGradient id="screen" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ff9a4a" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#ffb877"/>
+      <stop offset="1" stop-color="#ff9a4a" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ff9a4a" stop-opacity="0.5"/>
+      <stop offset="0.6" stop-color="#ff7a3c" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#ff7a3c" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="crescent">
+      <rect width="512" height="512" fill="#000"/>
+      <circle cx="246" cy="244" r="132" fill="#fff"/>
+      <circle cx="320" cy="190" r="124" fill="#000"/>
+    </mask>
+  </defs>
+
+  <!-- the night the badge is made of -->
+  <rect width="512" height="512" rx="116" fill="url(#night)"/>
+  <rect x="1.5" y="1.5" width="509" height="509" rx="114.5" fill="none"
+        stroke="#ffffff" stroke-opacity="0.08" stroke-width="3"/>
+
+  <!-- the warm light the moon throws on the screen -->
+  <circle cx="244" cy="248" r="216" fill="url(#glow)"/>
+
+  <!-- a few stars, because it is evening -->
+  <g fill="#fff4e0">
+    <circle cx="368" cy="356" r="5" opacity="0.75"/>
+    <circle cx="402" cy="300" r="3" opacity="0.55"/>
+    <circle cx="132" cy="140" r="4" opacity="0.6"/>
+    <circle cx="386" cy="132" r="3" opacity="0.45"/>
+    <circle cx="112" cy="330" r="3" opacity="0.4"/>
+  </g>
+
+  <!-- the moon itself: a crescent, because a night light is what is left of the day -->
+  <circle cx="246" cy="244" r="132" fill="url(#moon)" mask="url(#crescent)"/>
+
+  <!-- the screen, still faintly lit -->
+  <rect x="150" y="404" width="212" height="12" rx="6" fill="url(#screen)"/>
+</svg>

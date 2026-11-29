@@ -1,13 +1,13 @@
-// dusk -- a night-light daemon for Wayland and X11
+// kveld -- a night-light daemon for Wayland and X11
 //
 // SPDX-License-Identifier: MIT
 // Copyright © Josep Bigorra <jjbigorra@gmail.com>
 
 //! The daemon's own settings: a Scheme file read by this program.
 //!
-//! Dusk is configured by a Scheme program, not by another process.  This module
+//! Kveld is configured by a Scheme program, not by another process.  This module
 //! is that path, and it needs no other program: libguile evaluates
-//! `$XDG_CONFIG_HOME/dusk/settings.scm` (or `--config PATH`), `(dusk config)`
+//! `$XDG_CONFIG_HOME/kveld/settings.scm` (or `--config PATH`), `(kveld config)`
 //! builds the alist, and [`Config::from_alist`] turns it into the policy's own
 //! types.
 //!
@@ -39,7 +39,7 @@ pub enum SchemeValue {
 
 /// The settings file a daemon reads when no path is given.
 pub fn default_config_path() -> PathBuf {
-    config_directory().join("dusk/settings.scm")
+    config_directory().join("kveld/settings.scm")
 }
 
 /// `$XDG_CONFIG_HOME`, or `~/.config` when it is unset.
@@ -55,7 +55,7 @@ pub fn config_directory() -> PathBuf {
     PathBuf::from(".")
 }
 
-/// The directories `(dusk config)` may live in, most specific first.
+/// The directories `(kveld config)` may live in, most specific first.
 ///
 /// Only paths the user or the installer chose: a packaged daemon must not load
 /// whatever Scheme happens to sit beside the caller -- in particular never the
@@ -63,7 +63,8 @@ pub fn config_directory() -> PathBuf {
 pub fn scheme_paths() -> Vec<PathBuf> {
     let mut candidates = Vec::new();
 
-    if let Some(directory) = std::env::var_os("DUSK_SCHEME_DIR").filter(|value| !value.is_empty()) {
+    if let Some(directory) = std::env::var_os("KVELD_SCHEME_DIR").filter(|value| !value.is_empty())
+    {
         candidates.push(PathBuf::from(directory));
     }
 
@@ -118,11 +119,11 @@ impl Settings {
         }
 
         // The language keeps the last file's answer in a variable, so every read
-        // starts from dusk's own defaults: a file that stops calling `(dusk!)`,
+        // starts from kveld's own defaults: a file that stops calling `(kveld!)`,
         // or one that raises halfway through, must not inherit what the previous
         // file said.
         self.guile
-            .eval("(use-modules (dusk config)) (dusk!)")
+            .eval("(use-modules (kveld config)) (kveld!)")
             .map_err(|error| describe("start the settings language", error))?;
 
         self.guile
@@ -139,12 +140,12 @@ impl Settings {
 }
 
 impl Config {
-    /// The policy an alist from `(dusk config)` describes.
+    /// The policy an alist from `(kveld config)` describes.
     ///
     /// Every key is optional: a key that is absent, `#f` or of a type this
     /// reader does not use keeps [`Config::default`]'s value, which is the value
     /// the command line defaults to as well.  An unknown key is ignored, so a
-    /// settings file written for a newer dusk still configures this one.
+    /// settings file written for a newer kveld still configures this one.
     pub fn from_alist(alist: &[(String, SchemeValue)]) -> Self {
         let mut config = Self::default();
 
@@ -242,7 +243,7 @@ mod tests {
     fn the_default_config_path_is_under_the_config_directory() {
         let path = default_config_path();
 
-        assert!(path.ends_with("dusk/settings.scm"));
+        assert!(path.ends_with("kveld/settings.scm"));
     }
 
     #[test]

@@ -1,4 +1,4 @@
-// dusk -- a night-light daemon for Wayland and X11
+// kveld -- a night-light daemon for Wayland and X11
 //
 // SPDX-License-Identifier: MIT
 // Copyright © Josep Bigorra <jjbigorra@gmail.com>
@@ -7,7 +7,7 @@
 //!
 //! On an X server the gamma table belongs to a CRTC.  Unlike the Wayland
 //! protocol, RandR has no "release" request that restores what was there
-//! before, so the table each CRTC held when dusk first wrote it is captured
+//! before, so the table each CRTC held when kveld first wrote it is captured
 //! and put back when the filter turns neutral or the shell exits.
 
 use std::collections::HashMap;

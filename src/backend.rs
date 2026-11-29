@@ -1,4 +1,4 @@
-// dusk -- a night-light daemon for Wayland and X11
+// kveld -- a night-light daemon for Wayland and X11
 //
 // SPDX-License-Identifier: MIT
 // Copyright © Josep Bigorra <jjbigorra@gmail.com>
@@ -67,8 +67,8 @@ pub fn open() -> Option<Platform> {
             Some(backend) => Some(Platform::Wayland(backend)),
             None => {
                 eprintln!(
-                    "dusk: this Wayland compositor does not offer \
-                     wlr-gamma-control-unstable-v1, so dusk cannot change the screen's gamma; \
+                    "kveld: this Wayland compositor does not offer \
+                     wlr-gamma-control-unstable-v1, so kveld cannot change the screen's gamma; \
                      the setting is kept for a session that can"
                 );
 
@@ -79,7 +79,7 @@ pub fn open() -> Option<Platform> {
             Some(backend) => Some(Platform::X11(Box::new(backend))),
             None => {
                 eprintln!(
-                    "dusk: this X display has no RandR gamma table dusk can \
+                    "kveld: this X display has no RandR gamma table kveld can \
                      use; the setting is kept for a session that has one"
                 );
 
@@ -87,7 +87,7 @@ pub fn open() -> Option<Platform> {
             }
         },
         Choice::Unavailable => {
-            eprintln!("dusk: no Wayland or X display to warm");
+            eprintln!("kveld: no Wayland or X display to warm");
 
             None
         }

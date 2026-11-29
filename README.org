@@ -1,132 +1,785 @@
-# dusk
+#+title: kveld
+#+subtitle: evening light for your screen
+#+options: toc:2 num:nil
 
-A small night-light daemon for **Wayland** and **X11**.
+#+attr_html: :width 100% :alt A crescent moon above a warm screen, with the word kveld
+[[./doc/kveld-banner.png]]
 
-Dusk warms the screen on a schedule.  It speaks the compositor's
-`wlr-gamma-control-unstable-v1` protocol on Wayland and RandR on X11, fades both
-ends of the schedule, and restores the original gamma table when it exits.
+*Kveld* is Norwegian for *evening* — and evening light is exactly what it gives
+your screen.  It is a small night-light daemon for *Wayland and X11*: it warms
+your display on a schedule, fades both ends of that schedule so the change never
+jars, and hands the gamma table back the moment it exits.
 
-It is a standalone program: no shell library, no socket to a shell, and no
-compile-time dependency on WheLK.  Dusk configures itself from its own Guile
-Scheme file with libguile, so a session can start it with no arguments, and the
-running daemon is flipped by `dusk --toggle` — never by rewriting that file.
+[[https://img.shields.io/badge/license-MIT-2f7d4f.svg]]
+[[https://img.shields.io/badge/rust-1.92%2B-f0a05a.svg]]
+[[https://img.shields.io/badge/guile-3.0-ffcb3d.svg]]
+[[https://img.shields.io/badge/wayland-wlr--gamma--control-3f6fb5.svg]]
+[[https://img.shields.io/badge/x11-randr-6a6a9a.svg]]
+[[https://img.shields.io/badge/packaged%20for-Guix%20%7C%20Nix-5b8dd6.svg]]
+[[https://img.shields.io/badge/version-0.3.0-blueviolet.svg]]
 
-## Build and run
+* At a glance
 
-GTK4/GLib and Guile 3.0 development files, `pkg-config`, Wayland and libxcb are
-needed.
+- *What it is* — one resident daemon that decides how warm your screen should be,
+  and one command that flips it on demand.  There is no client to keep running,
+  no tray icon, and no configuration service: =kveld= *is* the whole program.
+- *Who it is for* — anyone who works late on a Linux desktop and would rather
+  read by candlelight than by noon-blue light at midnight.  It is for people who
+  like their tools small, scriptable and honest about what they touch.
+- *Why you might want it* — it is configured by a *Scheme file it evaluates
+  itself*, so your session can start it with no arguments, a save is applied to
+  the running daemon, and a keybinding can toggle it without ever rewriting your
+  settings.
+- *What it is not* — not a shell library, not a socket to a shell, not a
+  compile-time dependency on WheLK, and not a calibrator.  It warms the picture
+  and gets out of the way.
 
-```sh
+#+begin_quote
+The screen should follow the sun, not the other way around.
+#+end_quote
+
+* Features
+
+- *A warm screen on your schedule.*  Pick a temperature between 1000 K (deep
+  candle amber) and 6500 K (neutral daylight) and a window — say 19:00 to 07:00.
+- *Fades at both ends.*  Strength climbs from the start of the window and falls
+  towards the end, so nothing ever *snaps* to orange.
+- *Configured by Scheme, not by a shell.*  The daemon reads
+  =$XDG_CONFIG_HOME/kveld/settings.scm= with its own embedded libguile: it does
+  not need a shell, a wrapper or a parent process to tell it what to do.
+- *Live reload.*  Save the settings file and the running daemon picks it up —
+  including when your editor saves by writing a temporary file and renaming it
+  over the old one.
+- *One verb for keybindings.* =kveld --toggle= flips the running filter in
+  place, and never touches your settings file.
+- *Wayland and X11, properly.* =wlr-gamma-control-unstable-v1= on Wayland,
+  RandR on X11, chosen from your session, never guessed.
+- *Polite with the rest of the desktop.*  A neutral filter does not take
+  exclusive control of an output, so a colour calibrator keeps control of its
+  gamma table.  When kveld does take control, it releases it — restoring the
+  original ramp — on exit.
+- *Fail-safe.*  A settings file that raises, a compositor that refuses gamma
+  control, or a second daemon that already owns the socket: none of them can
+  leave your screen stuck, and none of them cost you the configuration you had.
+- *Headless and inspectable.* =kveld --print-config= tells you exactly what
+  your configuration means, with no display and no daemon.
+- *No writes to your files, ever.*  kveld reads your settings; it never
+  rewrites them.  Runtime state (a toggle) lives in the daemon's memory only.
+
+* Requirements
+
+** Build requirements
+
+| Dependency                     | Version / note                                            |
+|--------------------------------+-----------------------------------------------------------|
+| Rust                           | 1.92 or newer (edition 2024)                              |
+| GTK 4 + GLib                   | =gtk4= crate with the =v4_18= feature, so GTK ≥ 4.18      |
+| GNU Guile                      | 3.0 development files (=guile-3.0.pc= on =PKG_CONFIG_PATH=) |
+| =pkg-config=                   | finds GTK 4 and Guile                                     |
+| Wayland client libraries       | =wayland-client= and the wlr protocols                     |
+| =libxcb=                       | with XCB RandR, for the X11 backend                       |
+
+On a Debian-ish system that is roughly:
+
+#+begin_src sh
+sudo apt install build-essential pkg-config libgtk-4-dev guile-3.0-dev \
+    libwayland-dev libxcb1-dev libxcb-randr0-dev
+#+end_src
+
+On Fedora-ish systems:
+
+#+begin_src sh
+sudo dnf install cargo gcc make pkgconf-pkg-config gtk4-devel \
+    guile30-devel wayland-devel libxcb-devel
+#+end_src
+
+** Runtime requirements
+
+- A Linux session with a display server kveld can warm:
+  - *Wayland*, on a compositor that implements
+    =wlr-gamma-control-unstable-v1= — sway, Hyprland, niri, river, labwc,
+    Wayfire, and friends.  kveld is tried against the compositor and says so
+    plainly if the protocol is not there.
+  - *X11*, on any server with RandR 1.2 or newer (which is to say: any of
+    them).
+- GNOME Shell and KDE Plasma on Wayland do not implement =wlr-gamma-control=;
+  use their built-in night light there, or an X11 session, where kveld works
+  normally.
+- GNOME Shell on X11 works.
+
+* Installation
+
+kveld is not published on crates.io (=publish = false=), so there is no
+=cargo install=.  Pick whichever of the three fits your machine — they all
+install the same binary, the same =scheme/kveld= module, and the documentation.
+
+** From source, into your home directory
+
+This is the least magic option: a release build, a binary on your =$PATH=, and
+the Scheme module where a kveld in =~/.local/bin= looks for it.
+
+#+begin_src sh
+git clone https://github.com/jjba23/kveld.git
+cd kveld
+
 cargo build --release
-target/release/dusk                       # read ~/.config/dusk/settings.scm
-target/release/dusk --print-config        # what that file means, headless
-```
 
-An invocation written for the argument-only dusk of 0.1 still works, and a flag
-wins over the file:
+install -Dm755 target/release/kveld "$HOME/.local/bin/kveld"
+install -Dm644 scheme/kveld/config.scm \
+    "$HOME/.local/share/guile/site/3.0/kveld/config.scm"
+#+end_src
 
-```sh
-target/release/dusk --enabled --temperature 3400 \
-    --start 19:00 --end 07:00 --transition 30
-```
+Make sure =~/.local/bin= is on your =$PATH=, then check the result:
 
-`dusk --help` lists every option.
+#+begin_src sh
+kveld --version
+kveld --help
+#+end_src
 
-## The settings file
+A *debug* build is even simpler: it finds the checkout's own =scheme/= directory
+by itself, so =cargo run -- --print-config= works straight from the repository.
 
-The file is `$XDG_CONFIG_HOME/dusk/settings.scm` (`~/.config/dusk/settings.scm`
-when that variable is unset), or the path `--config PATH` names.  It is Scheme,
-evaluated in dusk's own process:
+** Building without installing
 
-```scheme
-(use-modules (dusk config))
+#+begin_src sh
+cargo build --release
+target/release/kveld --print-config
+#+end_src
 
-(dusk!
+A debug build already finds the checkout's own =scheme/= directory, so
+=cargo run -- --print-config= needs no installation.  Anything else can point
+=KVELD_SCHEME_DIR= at that directory.
+
+** Guix
+
+The repository ships a =guix.scm= and a pinned =channels.scm=.  The pin matters:
+kveld needs Rust 1.92, which your host channel may not have yet.
+
+#+begin_src sh
+guix time-machine --channels=channels.scm -- build -f guix.scm
+./result/bin/kveld --version
+#+end_src
+
+A development environment with the toolchain, GTK, Guile and the X libraries:
+
+#+begin_src sh
+guix shell -m manifest.scm -- cargo build --release
+guix shell -m manifest.scm -- cargo test --locked
+#+end_src
+
+** Nix
+
+#+begin_src sh
+nix-build -E 'with import <nixpkgs> {}; callPackage ./default.nix {}'
+./result/bin/kveld --version
+#+end_src
+
+On NixOS, point =callPackage= at the checkout:
+
+#+begin_src nix
+environment.systemPackages = [ (pkgs.callPackage ./kveld { }) ];
+#+end_src
+
+Both the Guix package and the Nix derivation install the binary, =scheme/kveld=
+as =share/guile/site/3.0/kveld=, and =README.org=, =NEWS.org=, =LICENSE= and the
+assets in =doc/= under the usual documentation directories.
+
+** Start it with your session
+
+kveld is a daemon: start it once when your session starts and leave it alone.
+
+/For sway, Hyprland, river, labwc and friends/, add one line to the compositor's
+config:
+
+#+begin_src conf
+# sway / i3 (on i3, prefix with: exec --no-startup-id)
+exec kveld
+
+# Hyprland
+exec-once = kveld
+#+end_src
+
+/For a systemd user session/, use a unit like this in
+=~/.config/systemd/user/kveld.service=:
+
+#+begin_src conf
+[Unit]
+Description=Kveld night light
+Documentation=https://github.com/jjba23/kveld
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/kveld
+Restart=on-failure
+
+[Install]
+WantedBy=graphical-session.target
+#+end_src
+
+#+begin_src sh
+systemctl --user daemon-reload
+systemctl --user enable --now kveld.service
+#+end_src
+
+#+begin_quote
+A systemd user unit only sees the environment systemd was given.  If kveld
+reports *no Wayland or X display to warm*, import your session's variables once
+after login:
+
+#+begin_src sh
+systemctl --user import-environment WAYLAND_DISPLAY DISPLAY XDG_RUNTIME_DIR
+#+end_src
+#+end_quote
+
+/For a desktop autostart entry/, drop this in
+=~/.config/autostart/kveld.desktop=:
+
+#+begin_src conf
+[Desktop Entry]
+Type=Application
+Name=Kveld
+Comment=Evening light for your screen
+Exec=kveld
+OnlyShowIn=GNOME;KDE;XFCE;LXQt;
+#+end_src
+
+* Quick start
+
+Sixty seconds, no display required for the first two commands.
+
+#+begin_src sh
+# 1. Write a settings file (this is the only file kveld ever reads)
+mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/kveld"
+cat > "${XDG_CONFIG_HOME:-$HOME/.config}/kveld/settings.scm" <<'EOF'
+(use-modules (kveld config))
+
+(kveld!
+ #:enabled? #t            ; warm the screen
+ #:temperature 3400       ; kelvin: lower is warmer
+ #:start "19:00"          ; the fade begins here
+ #:end "07:00"            ; and has finished here
+ #:transition 30)         ; over half an hour, at both ends
+EOF
+
+# 2. Ask kveld what that file means, without opening a display
+kveld --print-config
+# enabled=true mode=scheduled temperature=3400 start=19:00 end=07:00 transition=30
+
+# 3. Run the daemon (in the background, or from your session's startup)
+kveld &
+
+# 4. Flip it whenever you like.  The file is never rewritten.
+kveld --toggle          # kveld: filter disabled
+kveld --toggle          # kveld: filter enabled
+#+end_src
+
+That is the whole program: a file it reads, a daemon that follows it, and one
+verb to override it for a while.
+
+* The settings file
+
+** Where it lives
+
+=kveld= reads one file:
+
+| Setting                              | Path                                                        |
+|--------------------------------------+-------------------------------------------------------------|
+| Default                              | =$XDG_CONFIG_HOME/kveld/settings.scm=                        |
+| Usually                              | =~/.config/kveld/settings.scm=                                |
+| With =--config PATH=                 | exactly =PATH=                                                |
+
+A *missing* file is not an error: the command line and the defaults decide, and
+kveld says so on stderr.  A file that *raises* is reported, and the daemon keeps
+the filter it already had — a typo cannot turn your screen neutral.
+
+** A complete example
+
+#+begin_src scheme
+(use-modules (kveld config))
+
+(kveld!
  #:enabled? #t            ; #t warms the screen, #f leaves it neutral
  #:mode 'scheduled        ; 'scheduled follows start/end, 'always stays warm
  #:temperature 3400       ; kelvin, 1000..6500; lower is warmer
  #:start "19:00"          ; when the fade begins
  #:end "07:00"            ; when the fade has finished
  #:transition 30)         ; minutes the fade takes, 0..1440
-```
+#+end_src
 
-Every key:
+The file is Scheme, evaluated in kveld's own process by libguile.  It may
+therefore contain anything Scheme allows — =let=, loops, conditionals, values
+read from the environment — as long as it eventually calls =(kveld! ...)=.  It
+does not have to be readable by any other program.
 
-| Key             | Values                                       | Default    |
-|-----------------|----------------------------------------------|------------|
-| `#:enabled?`    | `#t`, `#f`                                   | `#f` (off) |
-| `#:mode`        | `'scheduled`, `'always`                      | `'scheduled` |
-| `#:temperature` | kelvin, 1000..6500 (clamped)                 | `3400`     |
-| `#:start`       | `"HH:MM"`, or minutes since midnight         | `"19:00"`  |
-| `#:end`         | `"HH:MM"`, or minutes since midnight         | `"07:00"`  |
-| `#:transition`  | minutes, 0..1440 (clamped)                   | `30`       |
+** Every key
 
-- A key the file leaves out keeps dusk's default, which is the same value the
+| Key             | Values                         | Default      |
+|-----------------+--------------------------------+--------------|
+| =#:enabled?=    | =#t=, =#f=                     | =#f= (off)   |
+| =#:mode=        | ='scheduled=, ='always=        | ='scheduled= |
+| =#:temperature= | kelvin, 1000..6500 (clamped)   | =3400=       |
+| =#:start=       | ="HH:MM"=, or minutes since midnight | ="19:00"= |
+| =#:end=         | ="HH:MM"=, or minutes since midnight | ="07:00"= |
+| =#:transition=  | minutes, 0..1440 (clamped)     | =30=         |
+
+** How a key is read
+
+- A key the file leaves out keeps kveld's default, which is the same value the
   command line defaults to.
-- `#f` means *unset*, exactly as leaving the key out does — so
-  `#:temperature #f` is 3400 K.
+- =#f= means *unset*, exactly as leaving the key out does — so
+  =(kveld! #:temperature #f)= is 3400 K.
 - A keyword this version does not know is ignored, so one file can be read by
-  two versions of dusk.  A value of the wrong type is treated as unset.
-- `start` equal to `end` means the schedule never goes neutral.
+  two versions of kveld.  A value of the wrong type is treated as unset.
+- =start= equal to =end= means the schedule never goes neutral.
 - Fades are at both ends: strength climbs from the start and falls towards the
   end, meeting at half strength in the middle when the transition fills the
   window.
+- Every read starts from kveld's defaults, so a file that stops calling
+  =(kveld!)= — or one that raises halfway through — never inherits what the
+  previous file said.
+- Times may be written as ="19:00"= or as minutes since midnight (=1140=), which
+  is handy when the value is computed.
 
-A missing file is not an error: the command line and the defaults decide.  A file
-that raises is reported and the filter keeps what it has — a typo cannot turn the
-screen neutral.
+** Recipes
 
-The file is watched.  Saving it applies the new policy to the running daemon;
-`--config`'s directory is watched rather than the file, so an editor that writes
-a temporary file and renames it over the settings file is picked up too.
+/You just want it warm, all the time/ (e.g. a dark room, an e-reader mood):
 
-## Flipping the running filter: `--toggle`
+#+begin_src scheme
+(kveld! #:enabled? #t #:mode 'always #:temperature 3000)
+#+end_src
 
-```sh
-dusk --toggle      # prints "dusk: filter disabled" or "dusk: filter enabled"
-```
+/Deeper amber for late-night reading/, with a long, slow sunset:
 
-`--toggle` is the verb a shell or a keybinding calls.  It never rewrites the
-settings file: it asks the daemon that is already running to flip its filter, in
-place, over a Unix domain socket at
-`$XDG_RUNTIME_DIR/dusk/control.sock` (a per-user directory under `$TMPDIR` when
-the session has no runtime directory).  The directory is mode `0700`, the socket
-is mode `0600`, and every connection's peer uid is checked with `SO_PEERCRED`.
+#+begin_src scheme
+(kveld! #:enabled? #t #:temperature 2700
+        #:start "18:30" #:end "08:00" #:transition 120)
+#+end_src
+
+/A second shift/ — the window wraps midnight without complaint:
+
+#+begin_src scheme
+(kveld! #:enabled? #t #:start "22:00" #:end "09:00" #:transition 45)
+#+end_src
+
+/No fade at all/, a hard on/off at the window's edges:
+
+#+begin_src scheme
+(kveld! #:enabled? #t #:transition 0)
+#+end_src
+
+/Two profiles, two files/ — one for the desk, one for the living room
+=--config= picks which file this daemon reads:
+
+#+begin_src sh
+kveld --config ~/.config/kveld/desk.scm
+#+end_src
+
+Run one daemon at a time: a second one starts and keeps its own filter, but the
+control socket still belongs to the first, so =--toggle= reaches that one.
+
+/Try something without saving anything/ — a flag wins over the file, so this
+works with no file at all:
+
+#+begin_src sh
+kveld --temperature 2500 --start 20:00 --end 06:00 --transition 60
+#+end_src
+
+* The command line
+
+Every option may be written as =--flag value= or =--flag=value=.
+
+| Option                  | Meaning                                                        |
+|-------------------------+----------------------------------------------------------------|
+| =--enabled=             | Warm the screen according to the schedule                      |
+| =--disabled=            | Leave the screen neutral (the default)                         |
+| =--mode scheduled=      | Follow =start=/=end= (also accepted: =schedule=)               |
+| =--mode always=         | Stay warm whenever the filter is enabled                       |
+| =--temperature KELVIN=  | Warm colour, 1000..6500 (default 3400)                         |
+| =--start HH:MM=         | Schedule start (default 19:00)                                 |
+| =--end HH:MM=           | Schedule end (default 07:00)                                   |
+| =--transition MINUTES=  | Fade length, 0..1440 (default 30)                              |
+| =--config PATH=         | Read this Scheme settings file                                 |
+| =--toggle=              | Flip the running daemon's filter and exit                      |
+| =--print-config=        | Print the normalised configuration and exit                    |
+| =-h=, =--help=          | Show the help text                                             |
+| =-V=, =--version=       | Show the version                                               |
+
+Precedence is simple and predictable: *the settings file first, then the flags
+given on the command line*.  A flag therefore wins over the file, an invocation
+written for the argument-only 0.1 still behaves as it did, and the flags are
+re-applied on every reload — a shell that passes =--temperature= keeps that
+temperature even after you edit the file.
+
+=kveld --print-config= is the honest interpreter: it prints the policy this
+invocation describes, one line, no display and no socket.
+
+#+begin_src sh
+$ kveld --print-config
+enabled=true mode=scheduled temperature=2700 start=20:30 end=06:15 transition=45
+
+$ XDG_CONFIG_HOME=/nowhere kveld --print-config
+kveld: no settings file at /nowhere/kveld/settings.scm; the command line and kveld's defaults decide
+enabled=false mode=scheduled temperature=3400 start=19:00 end=07:00 transition=30
+#+end_src
+
+Exit codes:
+
+| Code | Meaning                                                                |
+|------+------------------------------------------------------------------------|
+| =0=  | Success — including =--help=, =--version= and a completed =--toggle=   |
+| =1=  | A configuration that cannot be read, or =--toggle= with no daemon      |
+| =2=  | A command line kveld does not understand                               |
+
+* How the schedule works
+
+The window wraps midnight: with =start 19:00= and =end 07:00= the warm part is
+the 720 minutes *after* 19:00, whenever that is in the day.  The transition is
+split between the two ends, and capped at half the window, so the two ramps meet
+in the middle instead of fighting:
+
+#+begin_example
+strength
+  1.0 |         _____________________________________________\
+      |      /                                                  \
+      |   /                                                        \
+  0.0 |/                                                              \
+      19:00  19:30                                        06:30    07:00
+#+end_example
+
+The two diagonal edges are the fades, drawn wider than scale so they are
+visible; at thirty minutes in a twelve-hour window they would be nearly
+vertical.
+
+- During a fade, kveld wakes every *five seconds*, which is finer than the eye
+  can follow on a half-hour transition.
+- Outside a fade it wakes about once a minute, which keeps the schedule honest
+  across a suspend or a timezone change without spinning.
+- With the filter off, or with =mode 'always=, the clock cannot change anything,
+  so it sleeps for five minutes at a time.
+- A strength of 0 is neutral white (6500 K); a strength of 1 is your configured
+  temperature.  Everything in between is a straight blend, which is why the
+  screen drifts rather than jumps.
+
+* Toggling a running filter
+
+=kveld --toggle= is the verb a shell or a keybinding calls:
+
+#+begin_src sh
+$ kveld --toggle
+kveld: filter enabled
+
+$ kveld --toggle
+kveld: filter disabled
+#+end_src
+
+It never rewrites the settings file: it asks the daemon that is already running
+to flip its filter, in place.  With no daemon running there is nothing to
+toggle — kveld says so and exits non-zero, because a keybinding that silently did
+nothing is worse than one that tells you.
+
+#+begin_src sh
+$ kveld --toggle
+kveld: no kveld is running (no control socket at /run/user/1000/kveld/control.sock), so there is nothing to toggle
+$ echo $?
+1
+#+end_src
+
+A toggle is *runtime state*: saving the settings file replaces it with whatever
+the file says.  That is deliberate — the file is the truth, a keybinding is a
+temporary exception.
+
+** Keybindings
+
+#+begin_src conf
+# sway
+bindsym $mod+Shift+n exec kveld --toggle
+
+# i3
+bindsym $mod+Shift+n exec --no-startup-id kveld --toggle
+
+# Hyprland
+bind = SUPER SHIFT, N, exec, kveld --toggle
+
+# river (riverctl)
+riverctl map normal Super+Shift N spawn 'kveld --toggle'
+#+end_src
+
+On GNOME or KDE, bind the same command to a custom shortcut in the keyboard
+settings.  Any launcher, script or shell that can run a program can toggle the
+night light.
+
+** The control socket
+
+The daemon listens on a Unix domain socket at
+=$XDG_RUNTIME_DIR/kveld/control.sock= (a per-user directory under =$TMPDIR= —
+=/tmp/kveld-UID= — when the session has no runtime directory).  The directory is
+mode =0700=, the socket is mode =0600=, and every connection's peer uid is
+checked with =SO_PEERCRED=, so another user on the same machine cannot turn your
+screen warm.
 
 One line each way:
 
-```text
+#+begin_example
 -> toggle
 <- ok enabled        (or "ok disabled", or "error <reason>")
-```
+#+end_example
 
-With no daemon running there is nothing to toggle: `dusk --toggle` says so and
-exits non-zero.  A toggle is runtime state, so saving the settings file replaces
-it with whatever the file says.  A daemon started twice binds the socket once:
-the second one reports that another dusk is answering, keeps its filter, and
-runs without a control socket.
+A daemon started twice binds the socket once: the second one reports that
+another kveld is answering, keeps its filter, and runs without a control socket.
+A socket file left behind by a killed daemon is detected and cleared; a socket
+file with a daemon behind it is not touched.
 
-## Where `(dusk config)` comes from
+* Saving the file while kveld runs
 
-`(use-modules (dusk config))` is found on the first of these that exists:
+The file is watched.  Saving it applies the new policy to the running daemon —
+no restart, no signal, no shell:
 
-1. `$DUSK_SCHEME_DIR`, for a build that is not installed;
-2. `share/guile/site/3.0` beside the executable's prefix;
-3. the checkout's own `scheme/` directory, in debug builds only;
-4. `/usr/share/guile/site/3.0`.
+#+begin_src sh
+$ kveld &                     # reads ~/.config/kveld/settings.scm
+$ $EDITOR ~/.config/kveld/settings.scm
+kveld: /home/you/.config/kveld/settings.scm reloaded
+#+end_src
 
-The working directory is never one of them.
+Details that make this dependable in real editors:
 
-## Packaging
+- The *directory* is watched rather than the file, so an editor that writes a
+  temporary file and renames it over the settings file is picked up.  A watch on
+  the file would follow an inode nobody will write to again.
+- A save arrives as several events; kveld waits until the directory has been
+  quiet for a quarter of a second (250 ms) and then reads the file once.
+- A file that raises is reported and the filter keeps what it has.
+- A file that disappears is reported, and the filter keeps what it has.
+- The command line's flags are re-applied on every reload.
+- The directory must exist when the daemon starts; if it does not, kveld says
+  that a settings file saved there will need a restart.
 
-```sh
-nix-build -E 'with import <nixpkgs> {}; callPackage ./default.nix {}'
-guix time-machine --channels=channels.scm -- build -f guix.scm
-```
+* Where =(kveld config)= comes from
 
-Both install the binary, `scheme/dusk` as
-`share/guile/site/3.0/dusk`, and the documentation.
+=(use-modules (kveld config))= is found on the first of these that exists:
 
-## Licence
+1. =$KVELD_SCHEME_DIR=, for a build that is not installed;
+2. =share/guile/site/3.0= beside the executable's prefix;
+3. the checkout's own =scheme/= directory, in debug builds only;
+4. =/usr/share/guile/site/3.0=.
 
-MIT.
+The working directory is never one of them.  A packaged daemon must not load
+whatever Scheme happens to sit beside the caller, and kveld will not.
+
+If Guile cannot be started at all, kveld says so and runs on the command line
+alone: you lose the settings file, not the night light.
+
+* Environment variables
+
+| Variable           | Used for                                                          |
+|--------------------+-------------------------------------------------------------------|
+| =XDG_CONFIG_HOME=  | where =kveld/settings.scm= lives (falls back to =~/.config=)       |
+| =XDG_RUNTIME_DIR=  | where the control socket lives (falls back to =$TMPDIR/kveld-UID=) |
+| =TMPDIR=           | the fallback runtime directory and the gamma-table temp file      |
+| =KVELD_SCHEME_DIR= | an extra directory to find =(kveld config)= in, searched first    |
+| =WAYLAND_DISPLAY=  | selects the Wayland backend when set and non-empty                |
+| =DISPLAY=          | selects the X11 backend when =WAYLAND_DISPLAY= is not set          |
+
+kveld reads no variable of its own besides =KVELD_SCHEME_DIR=; everything else in
+that table belongs to the session, not to kveld.
+
+#+begin_quote
+*Coming from dusk?*  This project carried that name until the rebrand.  The
+binary, the settings path, the control socket, the Guile module and the
+environment variable all use the new one now, and kveld no longer reads
+=DUSK_SCHEME_DIR= or =~/.config/dusk=.  [[./NEWS.org][NEWS.org]] lists every change and what to
+move.
+#+end_quote
+
+* How it works
+
+kveld is one binary that is both the daemon and the command that talks to it.
+
+| Module              | What it owns                                                  |
+|---------------------+---------------------------------------------------------------|
+| =src/main.rs=        | the command line, the daemon's lifecycle, the file watch, signals |
+| =src/lib.rs=         | the policy: colour, strength, gamma ramps, the engine          |
+| =src/runtime.rs=     | the GLib timer that follows the clock                          |
+| =src/backend.rs=     | which display server this session has                          |
+| =src/wayland.rs=     | =wlr-gamma-control-unstable-v1=, on its own connection          |
+| =src/x11.rs=         | RandR CRTC gamma tables, with the originals captured           |
+| =src/settings.rs=    | the settings file's path, load path and decoded values         |
+| =src/guile.rs=       | the libguile boundary (FFI declarations in =src/guile/sys.rs=)  |
+| =src/control.rs=     | the control socket, its protocol and its peer checks           |
+| =scheme/kveld/config.scm= | =(kveld config)=: the language a settings file imports    |
+
+A few decisions are worth knowing about, because they explain the behaviour you
+will see:
+
+- *Neutral means untouched.*  A neutral colour (midday, or a filter that is off)
+  is not written as an identity table.  Taking an exclusive gamma control just
+  to write "no change" would steal the output from a calibrator, so kveld only
+  takes control when it actually has something warm to say.
+- *Exclusive control is released, not abandoned.*  On Wayland the control
+  objects are destroyed when the filter goes neutral or kveld exits; on X11 the
+  gamma table each CRTC held before kveld first wrote it is captured and put
+  back.  A night light that leaves the screen orange after it quits is a bug.
+- *The colour is a blackbody curve*, normalized so 6500 K is white, then blended
+  towards neutral by the schedule's strength.
+- *Write only what changed.*  A colour within 0.001 of the one already on screen
+  does not earn another gamma table — a fade step does, a rounding wobble does
+  not.
+- *The Guile boundary has three rules.*  A =Guile= handle is created once on the
+  main thread and never moved (Guile is global and thread-affine); every Scheme
+  value that outlives a C call is rooted with =scm_gc_protect_object=; and a
+  Scheme exception is caught at the boundary and becomes a Rust =Result=, so it
+  never unwinds through GLib.  The walk over lists is bounded, because a
+  settings file is user input.
+
+* Troubleshooting
+
+** "this Wayland compositor does not offer wlr-gamma-control-unstable-v1"
+
+Your compositor cannot carry a gamma table.  GNOME Shell and KDE Plasma on
+Wayland are the usual suspects.  kveld keeps the setting for a session that can
+and exits without touching anything; use the desktop's own night light, or log
+into an X11 session where kveld works normally.  Note that kveld does not fall
+through from Wayland to X11 in the same session: a compositor that fails is an
+answer, not a suggestion to try somewhere else.
+
+** "no settings file at …; the command line and kveld's defaults decide"
+
+Nothing is wrong: you have no settings file yet, so the defaults (and any flags)
+apply.  Write the file described in [[*Quick start][Quick start]], or create it
+from the example at the top of this page.
+
+** A save is not picked up
+
+kveld watches the *directory* of the settings file, and it must exist when the
+daemon starts.  If you created =~/.config/kveld= after starting it, restart the
+daemon once; from then on, saves are live.  A file that raises on load is
+reported and the previous filter is kept, deliberately.
+
+** "another kveld is already answering on …"
+
+You started the daemon twice.  The second one keeps running (with your settings)
+but has no control socket, so =--toggle= reaches the first.  Stop the extra
+process — usually =pkill -x kveld= then start one again.
+
+** "no kveld is running …, so there is nothing to toggle"
+
+The daemon is not up: start it from your session, or run =kveld &=.  A toggle is
+not a way to start the daemon.
+
+** The screen is warmer than the number I configured
+
+Numbers are clamped, not rejected: temperature to 1000..6500 K, transition to
+0..1440 minutes, and a time of day into a single 24-hour day.  =kveld
+--print-config= shows the clamped values, which is the fastest way to see what
+kveld actually believes.
+
+** A calibrator and kveld fight over the screen
+
+They should not: kveld writes nothing while it is neutral, and releases every
+output when it exits.  If you see otherwise, that is a bug worth reporting.
+
+** The gamma resets when a display changes mode
+
+The Wayland backend rewrites the table when the compositor announces a mode
+change, and the X11 backend re-checks CRTCs on every write.  If a particular
+compositor drops the table silently, a bug report with the compositor and its
+version is the fastest path to a fix.
+
+** I want to know what kveld thinks without opening a display
+
+=kveld --print-config= needs no display, no socket and no daemon.
+
+* Hacking on kveld
+
+The whole program is a few thousand lines of Rust plus one small Scheme module.
+It is meant to be read.
+
+#+begin_src sh
+cargo build                 # debug build; finds ./scheme automatically
+cargo run -- --print-config # no display needed
+cargo test --locked         # unit tests + the config binary
+cargo fmt --all --check
+cargo clippy --all-targets --locked -- -D warnings
+#+end_src
+
+The test suite covers the arithmetic (colour, strength, ramps), the command
+line, the socket path and verbs, and a real Guile read of a settings file: a
+complete file, a silent file, a partial file, minutes-instead-of-clock,
+out-of-range values, a file that raises, and a file that imports a module that
+does not exist.  The =config= test binary is built with =harness = false=
+because Guile is global and thread-affine, so it needs its own =main= instead of
+libtest's worker threads.
+
+Version numbers live in three places that a release requires to agree —
+=Cargo.toml=, =default.nix= and =guix.scm=.  =scripts/release.sh= keeps that
+honest:
+
+#+begin_src sh
+scripts/release.sh check        # do the three manifests agree?
+scripts/release.sh verify       # fmt, clippy, tests
+scripts/release.sh set-version 0.3.0
+scripts/release.sh publish      # tag, tarball, checksum, GitHub release
+#+end_src
+
+* Contributing
+
+Yes, please.  kveld is small on purpose, which means a good patch is small too —
+and a good bug report is often the whole fix.
+
+- *Found a bug?*  Open an issue at
+  https://github.com/jjba23/kveld/issues with: what you expected, what happened,
+  the output of =kveld --print-config=, your compositor or X server and its
+  version, and anything kveld printed on stderr.  If gamma is involved, say what
+  displays and how many.
+- *Have a patch?*  Send a pull request, or a plain =git format-patch= by mail
+  to the maintainer, Josep Bigorra <jjbigorra@gmail.com>.  Either is welcome;
+  nothing here requires a GitHub account to be taken seriously.
+- *Before you push*, =cargo fmt --all --check=, =cargo clippy --all-targets
+  --locked -- -D warnings= and =cargo test --locked= must be clean.  If you add a
+  key to the settings language, add it to =scheme/kveld/config.scm=, to
+  =Config::from_alist=, to the table in this README and to =NEWS.org=.
+- *Ideas, questions, taste arguments* are all on-topic.  If something here
+  reads as unfriendly, say so; the documentation is part of the project.
+- *Be kind.*  This is a small tool made by people who like small tools.
+
+* Friends
+
+kveld stands on the shoulders of the Wayland and X11 ecosystems:
+=wlr-gamma-control-unstable-v1= and the compositors that implement it (sway,
+Hyprland, niri, river, labwc, Wayfire), =wayland-client=, =x11rb= and RandR, GTK
+4 and GLib, and GNU Guile.  Its arithmetic follows the well-trodden path of
+Redshift and Gammastep; its configuration is a nod to the idea that a program
+that needs a configuration language should bring one.
+
+* License
+
+kveld is free software, released under the *MIT licence*.
+
+#+begin_quote
+Copyright © 2026 Josep Bigorra <jjbigorra@gmail.com>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+#+end_quote
+
+The full text is in [[./LICENSE][LICENSE]]; the changes are in [[./NEWS.org][NEWS.org]].
+The banner and the emblem in =doc/= are under the same licence.
+
+#+begin_quote
+*Made at night, for the night.*
+#+end_quote

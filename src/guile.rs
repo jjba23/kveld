@@ -1,4 +1,4 @@
-// dusk -- a night-light daemon for Wayland and X11
+// kveld -- a night-light daemon for Wayland and X11
 //
 // SPDX-License-Identifier: MIT
 // Copyright © Josep Bigorra <jjbigorra@gmail.com>
@@ -7,7 +7,7 @@
 //!
 //! A night light is configured by a Scheme program, not by another process:
 //! this module starts libguile, evaluates the settings file and reads the alist
-//! `(dusk config)` produces.  The boundary has three rules:
+//! `(kveld config)` produces.  The boundary has three rules:
 //!
 //! 1. A [`Guile`] handle is created once, on the main thread, and never moved.
 //! 2. Every `SCM` that survives more than one C call is rooted with
@@ -188,10 +188,10 @@ impl Guile {
     }
 
     /// The settings the loaded configuration describes, as the alist
-    /// `(dusk config)` builds.  The caller turns it into a [`crate::Config`].
+    /// `(kveld config)` builds.  The caller turns it into a [`crate::Config`].
     pub fn settings(&self) -> Result<Vec<(String, SchemeValue)>, GuileError> {
         let value = self.catch(|| {
-            let procedure = sys::public_ref(c"dusk config", c"dusk-settings");
+            let procedure = sys::public_ref(c"kveld config", c"kveld-settings");
 
             Ok(sys::call_0(procedure))
         })?;
@@ -205,7 +205,7 @@ impl Guile {
             SchemeValue::List(entries) if entries.is_empty() => Ok(Vec::new()),
             SchemeValue::Other => Ok(Vec::new()),
             other => Err(GuileError::Evaluation(format!(
-                "(dusk-settings) answered {} instead of an alist of settings",
+                "(kveld-settings) answered {} instead of an alist of settings",
                 describe(&other)
             ))),
         }

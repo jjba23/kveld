@@ -1,4 +1,4 @@
-;; dusk -- a night-light daemon for Wayland and X11
+;; kveld -- a night-light daemon for Wayland and X11
 ;;
 ;; SPDX-License-Identifier: MIT
 ;;

@@ -1,14 +1,14 @@
-// dusk -- a night-light daemon for Wayland and X11
+// kveld -- a night-light daemon for Wayland and X11
 //
 // SPDX-License-Identifier: MIT
 // Copyright © Josep Bigorra <jjbigorra@gmail.com>
 
 //! The control socket a running daemon answers on.
 //!
-//! `dusk --toggle` is the verb a shell or a keybinding calls, and it must never
+//! `kveld --toggle` is the verb a shell or a keybinding calls, and it must never
 //! rewrite the user's Scheme file.  The daemon therefore listens on a small Unix
 //! domain socket in the session's runtime directory
-//! (`$XDG_RUNTIME_DIR/dusk/control.sock`) and speaks one line each way:
+//! (`$XDG_RUNTIME_DIR/kveld/control.sock`) and speaks one line each way:
 //!
 //! ```text
 //! -> toggle
@@ -113,7 +113,7 @@ impl Server {
             Err(error) if error.kind() == ErrorKind::AddrInUse => {
                 if UnixStream::connect(&path).is_ok() {
                     return Err(format!(
-                        "another dusk is already answering on {}",
+                        "another kveld is already answering on {}",
                         path.display()
                     ));
                 }
@@ -157,7 +157,7 @@ impl Drop for Server {
     }
 }
 
-/// `$XDG_RUNTIME_DIR/dusk/control.sock`, or a per-user directory under `TMPDIR`
+/// `$XDG_RUNTIME_DIR/kveld/control.sock`, or a per-user directory under `TMPDIR`
 /// when the session has no runtime directory.
 pub fn socket_path() -> PathBuf {
     runtime_directory().join("control.sock")
@@ -166,7 +166,7 @@ pub fn socket_path() -> PathBuf {
 /// The directory this user's daemon keeps its socket in.
 pub fn runtime_directory() -> PathBuf {
     if let Some(directory) = std::env::var_os("XDG_RUNTIME_DIR").filter(|value| !value.is_empty()) {
-        return PathBuf::from(directory).join("dusk");
+        return PathBuf::from(directory).join("kveld");
     }
 
     let temporary = std::env::var_os("TMPDIR")
@@ -176,7 +176,7 @@ pub fn runtime_directory() -> PathBuf {
     // SAFETY: `geteuid` takes no arguments and cannot fail.
     let uid = unsafe { libc::geteuid() };
 
-    temporary.join(format!("dusk-{uid}"))
+    temporary.join(format!("kveld-{uid}"))
 }
 
 /// Ask the running daemon to do one thing and answer what it said.
@@ -188,7 +188,7 @@ pub fn ask(verb: Verb) -> Result<String, String> {
     let path = socket_path();
     let mut stream = UnixStream::connect(&path).map_err(|error| match error.kind() {
         ErrorKind::NotFound | ErrorKind::ConnectionRefused => format!(
-            "no dusk is running (no control socket at {}), so there is nothing to {}",
+            "no kveld is running (no control socket at {}), so there is nothing to {}",
             path.display(),
             verb.name()
         ),

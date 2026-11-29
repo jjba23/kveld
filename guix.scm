@@ -1,4 +1,4 @@
-;; dusk -- a night-light daemon for Wayland and X11
+;; kveld -- a night-light daemon for Wayland and X11
 ;;
 ;; SPDX-License-Identifier: MIT
 ;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
@@ -18,10 +18,10 @@
 (define %source-dir
   (dirname (current-filename)))
 
-(define-public dusk
+(define-public kveld
   (package
-    (name "dusk")
-    (version "0.2.0")
+    (name "kveld")
+    (version "0.3.0")
     (source
      (local-file %source-dir
                  #:recursive? #t
@@ -42,31 +42,34 @@
          (replace 'install
            (lambda* (#:key outputs #:allow-other-keys)
              (let ((out (assoc-ref outputs "out")))
-               (install-file "target/release/dusk"
+               (install-file "target/release/kveld"
                              (string-append out "/bin"))
-               (copy-recursively "scheme/dusk"
+               (copy-recursively "scheme/kveld"
                                  (string-append out
-                                                "/share/guile/site/3.0/dusk"))
+                                                "/share/guile/site/3.0/kveld"))
                (install-file "README.org"
-                             (string-append out "/share/doc/dusk"))
+                             (string-append out "/share/doc/kveld"))
                (install-file "NEWS.org"
-                             (string-append out "/share/doc/dusk"))
+                             (string-append out "/share/doc/kveld"))
+               (when (file-exists? "doc")
+                 (copy-recursively "doc"
+                                   (string-append out "/share/doc/kveld/doc")))
                (install-file "LICENSE"
-                             (string-append out "/share/licenses/dusk"))))))))
+                             (string-append out "/share/licenses/kveld"))))))))
     (native-inputs (list pkg-config))
     (inputs
      (append
       (cargo-inputs-from-lockfile "Cargo.lock")
       (list gtk guile libxcb)))
-    (home-page "https://github.com/jjba23/dusk")
+    (home-page "https://github.com/jjba23/kveld")
     (synopsis "Night-light daemon for Wayland and X11")
     (description
-     "Dusk warms the screen on a schedule.  It uses the compositor's
+     "Kveld warms the screen on a schedule.  It uses the compositor's
 wlr-gamma-control protocol on Wayland and RandR on X11, fades both ends of the
 schedule, and restores the original gamma table when it exits.  It reads its own
-Scheme settings file with libguile, so it is configured by `(dusk config)` in
-$XDG_CONFIG_HOME/dusk/settings.scm rather than by a shell, and a running daemon
-can be flipped with `dusk --toggle` over a per-user control socket.")
+Scheme settings file with libguile, so it is configured by `(kveld config)` in
+$XDG_CONFIG_HOME/kveld/settings.scm rather than by a shell, and a running daemon
+can be flipped with `kveld --toggle` over a per-user control socket.")
     (license license:expat)))
 
-dusk
+kveld

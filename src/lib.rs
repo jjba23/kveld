@@ -1,4 +1,4 @@
-// dusk -- a night-light daemon for Wayland and X11
+// kveld -- a night-light daemon for Wayland and X11
 //
 // SPDX-License-Identifier: MIT
 // Copyright © Josep Bigorra <jjbigorra@gmail.com>
@@ -8,14 +8,14 @@
 //! The policy knows nothing about Wayland or X11: it turns a temperature into
 //! an RGB multiplier, a schedule into a strength, and a strength into a 16-bit
 //! gamma ramp.  [`Engine`] adds C's controller on top -- apply only when the
-//! colour changed, and only from neutral after dusk has touched the screen --
+//! colour changed, and only from neutral after kveld has touched the screen --
 //! and the display backends carry the table to the server.  [`runtime`] owns
 //! the clock, [`backend`] picks the Wayland or RandR implementation, and the
 //! parts that can be tested without a monitor stay free of both.
 //!
 //! [`settings`] is the daemon's own configuration: a Scheme file that libguile
-//! evaluates in this process, so dusk needs no shell to tell it what to do.
-//! [`control`] is the socket `dusk --toggle` reaches a running daemon on.
+//! evaluates in this process, so kveld needs no shell to tell it what to do.
+//! [`control`] is the socket `kveld --toggle` reaches a running daemon on.
 
 use gtk4 as gtk;
 
@@ -278,7 +278,7 @@ pub trait Backend {
     /// the engine keeps the previous colour and tries again next tick.
     fn set_color(&mut self, rgb: Rgb) -> bool;
 
-    /// Release the outputs, restoring the tables they had before dusk.
+    /// Release the outputs, restoring the tables they had before kveld.
     fn restore(&mut self);
 }
 

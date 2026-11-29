@@ -1,18 +1,20 @@
 [package]
-name = "dusk"
-version = "0.2.0"
+name = "kveld"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.92"
 license = "MIT"
-description = "A small night-light daemon for Wayland and X11"
+description = "A small night-light daemon for Wayland and X11, configured by its own Scheme file"
+keywords = ["wayland", "x11", "night-light", "gamma", "guile"]
+categories = ["command-line-utilities"]
 publish = false
 
 [lib]
-name = "dusk"
+name = "kveld"
 path = "src/lib.rs"
 
 [[bin]]
-name = "dusk"
+name = "kveld"
 path = "src/main.rs"
 
 [dependencies]

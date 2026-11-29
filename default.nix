@@ -1,4 +1,4 @@
-# dusk -- a night-light daemon for Wayland and X11
+# kveld -- a night-light daemon for Wayland and X11
 #
 # SPDX-License-Identifier: MIT
 # Copyright © Josep Bigorra <jjbigorra@gmail.com>
@@ -14,8 +14,8 @@
 }:
 
 rustPlatform.buildRustPackage (finalAttrs: {
-  pname = "dusk";
-  version = "0.2.0";
+  pname = "kveld";
+  version = "0.3.0";
 
   src = lib.cleanSourceWith {
     src = ./.;
@@ -52,19 +52,20 @@ rustPlatform.buildRustPackage (finalAttrs: {
   installPhase = ''
     runHook preInstall
 
-    install -Dm755 target/release/dusk $out/bin/dusk
+    install -Dm755 target/release/kveld $out/bin/kveld
     install -d $out/share/guile/site/3.0
-    cp -R scheme/dusk $out/share/guile/site/3.0/dusk
-    install -Dm644 README.org $out/share/doc/dusk/README.org
-    install -Dm644 NEWS.org $out/share/doc/dusk/NEWS.org
-    install -Dm644 LICENSE $out/share/licenses/dusk/LICENSE
+    cp -R scheme/kveld $out/share/guile/site/3.0/kveld
+    install -Dm644 README.org $out/share/doc/kveld/README.org
+    install -Dm644 NEWS.org $out/share/doc/kveld/NEWS.org
+    if [ -d doc ]; then cp -R doc $out/share/doc/kveld/doc; fi
+    install -Dm644 LICENSE $out/share/licenses/kveld/LICENSE
 
     runHook postInstall
   '';
 
   meta = with lib; {
     description = "A night-light daemon for Wayland and X11, configured by its own Scheme file";
-    homepage = "https://github.com/jjba23/dusk";
+    homepage = "https://github.com/jjba23/kveld";
     license = licenses.mit;
     platforms = platforms.linux;
   };

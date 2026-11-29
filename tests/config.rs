@@ -1,4 +1,4 @@
-// dusk -- a night-light daemon for Wayland and X11
+// kveld -- a night-light daemon for Wayland and X11
 //
 // SPDX-License-Identifier: MIT
 // Copyright © Josep Bigorra <jjbigorra@gmail.com>
@@ -9,8 +9,8 @@
 
 use std::path::{Path, PathBuf};
 
-use dusk::settings::Settings;
-use dusk::{Config, Mode, settings};
+use kveld::settings::Settings;
+use kveld::{Config, Mode, settings};
 
 fn write(directory: &Path, body: &str) -> PathBuf {
     let path = directory.join("settings.scm");
@@ -28,8 +28,8 @@ fn main() {
     let config = write(
         directory.path(),
         r#"
-(use-modules (dusk config))
-(dusk!
+(use-modules (kveld config))
+(kveld!
  #:enabled? #t
  #:mode 'always
  #:temperature 2700
@@ -48,11 +48,11 @@ fn main() {
     assert_eq!(read.end_minute, 6 * 60 + 15);
     assert_eq!(read.transition_minutes, 45);
 
-    // A file that says nothing keeps dusk's own defaults, so an empty settings
+    // A file that says nothing keeps kveld's own defaults, so an empty settings
     // file is a neutral, scheduled filter -- and it does not inherit the file
     // that was read before it (the language keeps the last answer in a
     // variable, and a daemon reads its file again on every save).
-    let silent = write(directory.path(), "(use-modules (dusk config))\n");
+    let silent = write(directory.path(), "(use-modules (kveld config))\n");
     let read = guile.read(&silent).expect("an empty file is read");
 
     assert!(!read.enabled);
@@ -67,11 +67,11 @@ fn main() {
     let partial = write(
         directory.path(),
         r#"
-(use-modules (dusk config))
-(dusk! #:enabled? #t
+(use-modules (kveld config))
+(kveld! #:enabled? #t
        #:temperature #f
        #:start "20:00"
-       #:a-key-from-a-newer-dusk 1)
+       #:a-key-from-a-newer-kveld 1)
 "#,
     );
     let read = guile.read(&partial).expect("an unfinished file is read");
@@ -84,7 +84,7 @@ fn main() {
     // A time of day may also be written as minutes since midnight.
     let minutes = write(
         directory.path(),
-        "(use-modules (dusk config)) (dusk! #:start 1140 #:end 420)",
+        "(use-modules (kveld config)) (kveld! #:start 1140 #:end 420)",
     );
     let read = guile.read(&minutes).expect("minutes are read");
 
@@ -94,23 +94,23 @@ fn main() {
     // Out-of-range numbers are normalized by the policy, not rejected.
     let extreme = write(
         directory.path(),
-        "(use-modules (dusk config)) (dusk! #:temperature 99000 #:transition -5)",
+        "(use-modules (kveld config)) (kveld! #:temperature 99000 #:transition -5)",
     );
     let read = guile.read(&extreme).expect("an extreme file is read");
 
-    assert_eq!(read.temperature, dusk::MAX_TEMPERATURE);
+    assert_eq!(read.temperature, kveld::MAX_TEMPERATURE);
     assert_eq!(read.transition_minutes, 0);
 
     // A file that raises is an error, not a panic.
     let broken = write(
         directory.path(),
-        "(use-modules (dusk config)) (dusk! #:temperature (",
+        "(use-modules (kveld config)) (kveld! #:temperature (",
     );
 
     assert!(guile.read(&broken).is_err());
 
     // So is a file that imports a module that is not there.
-    let unknown = write(directory.path(), "(use-modules (dusk nonsense))");
+    let unknown = write(directory.path(), "(use-modules (kveld nonsense))");
 
     assert!(guile.read(&unknown).is_err());
 
@@ -120,7 +120,7 @@ fn main() {
 
     // The default path is the one the help text names, and no Scheme is ever
     // loaded from the working directory.
-    assert!(settings::default_config_path().ends_with("dusk/settings.scm"));
+    assert!(settings::default_config_path().ends_with("kveld/settings.scm"));
 
     let paths = settings::scheme_paths();
 
@@ -133,15 +133,15 @@ fn main() {
     assert!(
         paths
             .iter()
-            .any(|path| path.join("dusk/config.scm").is_file()),
-        "no (dusk config) on {paths:?}"
+            .any(|path| path.join("kveld/config.scm").is_file()),
+        "no (kveld config) on {paths:?}"
     );
 
     // And the working directory is not one of them, even when this binary is
-    // run from a directory that holds a `dusk` module.
+    // run from a directory that holds a `kveld` module.
     let cwd = std::env::current_dir().expect("a working directory");
 
     assert!(!paths.iter().any(|path| path == &cwd));
 
-    println!("dusk config: ok");
+    println!("kveld config: ok");
 }
