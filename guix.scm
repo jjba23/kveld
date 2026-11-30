@@ -21,7 +21,7 @@
 (define-public kveld
   (package
     (name "kveld")
-    (version "0.3.4")
+    (version "0.3.5")
     (source
      (local-file %source-dir
                  #:recursive? #t

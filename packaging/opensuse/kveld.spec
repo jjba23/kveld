@@ -16,7 +16,7 @@
 #
 
 Name:           kveld
-Version:        0.3.4
+Version:        0.3.5
 Release:        0
 Summary:        Night-light daemon for Wayland and X11, configured in GNU Guile Scheme
 License:        MIT
@@ -92,6 +92,9 @@ scripts/install.sh --prefix /usr --destdir %{buildroot} --no-build
 %{_datadir}/guile/site/3.0/kveld
 
 %changelog
+* Mon Nov 30 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.3.5
+- Continuous integration: every pull request now runs the suite on Byggsteg
+
 * Mon Nov 30 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.3.4
 - Every badge in badges/ is the crystal-glass set of ggg 2.4.0
 * Sun Nov 29 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.3.3
