@@ -5,7 +5,7 @@
 
 # Maintainer: Josep Bigorra <jjbigorra@gmail.com>
 pkgname=kveld
-pkgver=0.3.5
+pkgver=0.3.6
 pkgrel=1
 pkgdesc="Night-light daemon for Wayland and X11, configured in GNU Guile Scheme"
 arch=('x86_64' 'aarch64')

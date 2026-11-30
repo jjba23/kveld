@@ -195,3 +195,9 @@ so this is a breaking change and 0.3.0 is where it lands.
 - A save of the settings file was applied to the running daemon — by truncation
   and by rename-over — a broken save was reported while the filter stayed, and a
   second daemon reported that another kveld owns the socket.
+** 0.3.6 (2026-11-30)
+
+*** Changed
+
+- The release logic is one ritual, the same in every project: `maak release' writes the copies, the notes, the commit, the tag, the push and the release on the forge.
+

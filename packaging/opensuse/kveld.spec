@@ -16,7 +16,7 @@
 #
 
 Name:           kveld
-Version:        0.3.5
+Version:        0.3.6
 Release:        0
 Summary:        Night-light daemon for Wayland and X11, configured in GNU Guile Scheme
 License:        MIT
@@ -92,6 +92,8 @@ scripts/install.sh --prefix /usr --destdir %{buildroot} --no-build
 %{_datadir}/guile/site/3.0/kveld
 
 %changelog
+* Mon Nov 30 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.3.6
+- The release logic is one ritual, the same in every project: `maak release' writes the copies, the notes, the commit, the tag, the push and the release on the forge.
 * Mon Nov 30 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.3.5
 - Continuous integration: every pull request now runs the suite on Byggsteg
 
