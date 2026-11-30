@@ -8,6 +8,14 @@ This project adheres to [[https://semver.org/spec/v2.0.0.html][Semantic Versioni
 
 *[Unreleased]
 
+** v0.3.4 (2026-11-30)
+
+*** Changed
+
+- *Every badge is crystal glass.*  The copies under =badges/= are the
+  crystal-glass set of ggg 2.4.0: a plate lit from behind, rounded into a
+  capsule and rimmed with a bright hairline.
+
 ** v0.3.3 (2026-11-29)
 
 *** Verified
