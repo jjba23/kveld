@@ -459,7 +459,7 @@ dependencies = [
 
 [[package]]
 name = "kveld"
-version = "0.3.6"
+version = "0.3.7"
 dependencies = [
  "gtk4",
  "libc",
