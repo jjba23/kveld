@@ -16,7 +16,7 @@
 #
 
 Name:           kveld
-Version:        0.3.7
+Version:        0.4.0
 Release:        0
 Summary:        Night-light daemon for Wayland and X11, configured in GNU Guile Scheme
 License:        MIT
@@ -92,6 +92,8 @@ scripts/install.sh --prefix /usr --destdir %{buildroot} --no-build
 %{_datadir}/guile/site/3.0/kveld
 
 %changelog
+* Mon Dec 07 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.4.0
+- Add runtime status, enable/disable, temperature, and mode verbs to the control socket and CLI
 * Wed Dec 02 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.3.7
 - Builds against Guix master at ecbebf72; nothing else changed.
 * Mon Nov 30 2026 Josep Bigorra <jjbigorra@gmail.com> - 0.3.6

@@ -8,6 +8,12 @@ This project adheres to [[https://semver.org/spec/v2.0.0.html][Semantic Versioni
 
 *[Unreleased]
 
+** v0.4.0 (2026-12-07)
+
+*** Changed
+
+- Add runtime status, enable/disable, temperature, and mode verbs to the control socket and CLI
+
 ** v0.3.7 (2026-12-02)
 
 *** Changed

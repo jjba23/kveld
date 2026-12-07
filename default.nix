@@ -15,7 +15,7 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "kveld";
-  version = "0.3.7";
+  version = "0.4.0";
 
   src = lib.cleanSourceWith {
     src = ./.;
