@@ -98,6 +98,11 @@ fn tick(runtime: &mut Runtime) {
     runtime.timer = Some(source);
 }
 
+/// Current strength (`0.0..=1.0`) for `config` at local time.
+pub fn current_strength(config: &Config) -> f64 {
+    config.strength(now_minutes())
+}
+
 /// Local time in minutes, with seconds as a fraction, as C's `now_minutes`.
 fn now_minutes() -> f64 {
     let Ok(now) = glib::DateTime::now_local() else {

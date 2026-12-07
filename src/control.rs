@@ -5,15 +5,20 @@
 
 //! The control socket a running daemon answers on.
 //!
-//! `kveld --toggle` is the verb a shell or a keybinding calls, and it must never
+//! `kveld --toggle`, `--status`, `--enable`, `--disable`, and
+//! `--set-temperature` are the verbs a shell or bar calls, and they never
 //! rewrite the user's Scheme file.  The daemon therefore listens on a small Unix
 //! domain socket in the session's runtime directory
 //! (`$XDG_RUNTIME_DIR/kveld/control.sock`) and speaks one line each way:
 //!
 //! ```text
+//! -> status
+//! <- ok enabled=true mode=scheduled temperature=3400 ...
 //! -> toggle
 //! <- ok enabled
 //! <- ok disabled
+//! -> temperature 2700
+//! <- ok temperature=2700
 //! <- error <reason>
 //! ```
 //!
@@ -26,6 +31,8 @@
 //! replaces it.
 
 use std::io::{BufRead, BufReader, ErrorKind, Write};
+
+use crate::Mode;
 use std::os::fd::AsRawFd;
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -44,21 +51,73 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(2);
 /// The verbs this daemon answers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Verb {
+    /// Report the daemon's current runtime policy and strength.
+    Status,
     /// Flip the filter, leaving the settings file alone.
     Toggle,
+    /// Turn the filter on, leaving the settings file alone.
+    Enable,
+    /// Turn the filter off, leaving the settings file alone.
+    Disable,
+    /// Set the warm colour temperature in Kelvin, leaving the settings file alone.
+    Temperature(i32),
+    /// Switch between scheduled and always-on modes, leaving the settings file alone.
+    Mode(Mode),
 }
 
 impl Verb {
     pub fn name(self) -> &'static str {
         match self {
+            Verb::Status => "status",
             Verb::Toggle => "toggle",
+            Verb::Enable => "enable",
+            Verb::Disable => "disable",
+            Verb::Temperature(_) => "temperature",
+            Verb::Mode(_) => "mode",
         }
     }
 
-    fn parse(line: &str) -> Option<Self> {
-        match line.trim() {
+    pub fn wire(self) -> String {
+        match self {
+            Verb::Status => "status".to_owned(),
+            Verb::Toggle => "toggle".to_owned(),
+            Verb::Enable => "enable".to_owned(),
+            Verb::Disable => "disable".to_owned(),
+            Verb::Temperature(kelvin) => format!("temperature {kelvin}"),
+            Verb::Mode(Mode::Scheduled) => "mode scheduled".to_owned(),
+            Verb::Mode(Mode::Always) => "mode always".to_owned(),
+        }
+    }
+
+    pub fn parse(line: &str) -> Option<Self> {
+        let trimmed = line.trim();
+
+        match trimmed {
+            "status" => Some(Verb::Status),
             "toggle" => Some(Verb::Toggle),
-            _ => None,
+            "enable" => Some(Verb::Enable),
+            "disable" => Some(Verb::Disable),
+            _ => {
+                if let Some(value) = trimmed.strip_prefix("temperature ") {
+                    let value = value.trim();
+
+                    if value.is_empty() || value.split_whitespace().count() != 1 {
+                        return None;
+                    }
+
+                    return value.parse::<i32>().ok().map(Verb::Temperature);
+                }
+
+                if let Some(value) = trimmed.strip_prefix("mode ") {
+                    return match value.trim() {
+                        "scheduled" | "schedule" => Some(Verb::Mode(Mode::Scheduled)),
+                        "always" => Some(Verb::Mode(Mode::Always)),
+                        _ => None,
+                    };
+                }
+
+                None
+            }
         }
     }
 }
@@ -200,7 +259,7 @@ pub fn ask(verb: Verb) -> Result<String, String> {
         .and_then(|()| stream.set_write_timeout(Some(REPLY_TIMEOUT)))
         .map_err(|error| format!("could not prepare the control socket: {error}"))?;
 
-    writeln!(stream, "{}", verb.name())
+    writeln!(stream, "{}", verb.wire())
         .map_err(|error| format!("could not send '{}': {error}", verb.name()))?;
 
     let mut answer = String::new();
@@ -318,9 +377,27 @@ mod tests {
 
     #[test]
     fn the_verbs_round_trip_through_their_own_names() {
+        assert_eq!(Verb::parse("status"), Some(Verb::Status));
         assert_eq!(Verb::parse("toggle"), Some(Verb::Toggle));
         assert_eq!(Verb::parse(" toggle\n"), Some(Verb::Toggle));
+        assert_eq!(Verb::parse("enable"), Some(Verb::Enable));
+        assert_eq!(Verb::parse("disable"), Some(Verb::Disable));
+        assert_eq!(
+            Verb::parse("temperature 3400\n"),
+            Some(Verb::Temperature(3400))
+        );
+        assert_eq!(Verb::parse("mode always"), Some(Verb::Mode(Mode::Always)));
+        assert_eq!(
+            Verb::parse("mode scheduled"),
+            Some(Verb::Mode(Mode::Scheduled))
+        );
+        assert_eq!(Verb::parse("mode sometimes"), None);
         assert_eq!(Verb::parse("toggle please"), None);
+        assert_eq!(Verb::parse("temperature"), None);
+        assert_eq!(Verb::parse("temperature warm"), None);
+        assert_eq!(Verb::parse("temperature 3400 extra"), None);
         assert_eq!(Verb::Toggle.name(), "toggle");
+        assert_eq!(Verb::Temperature(2700).wire(), "temperature 2700");
+        assert_eq!(Verb::Mode(Mode::Always).wire(), "mode always");
     }
 }

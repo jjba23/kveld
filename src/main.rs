@@ -44,7 +44,11 @@ Usage: kveld [OPTIONS]
   --transition MINUTES      Fade length, 0..1440 (default 30)
   --config PATH             Read this Scheme settings file
                             (default: $XDG_CONFIG_HOME/kveld/settings.scm)
+  --status                  Print the running daemon's state and exit
   --toggle                  Flip the running daemon's filter and exit
+  --enable                  Turn the running daemon's filter on and exit
+  --disable                 Turn the running daemon's filter off and exit
+  --set-temperature KELVIN  Set the running daemon's colour temperature and exit
   --print-config            Print the normalised configuration and exit
   -h, --help                Show this help
   -V, --version             Show the version
@@ -87,7 +91,11 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         Action::PrintConfig => print_config(&options),
-        Action::Toggle => toggle(),
+        Action::Status => ask_status(),
+        Action::Toggle => ask_toggle(Verb::Toggle),
+        Action::Enable => ask_toggle(Verb::Enable),
+        Action::Disable => ask_toggle(Verb::Disable),
+        Action::SetTemperature(kelvin) => ask_temperature(kelvin),
         Action::Run => daemon(options),
     }
 }
@@ -122,13 +130,49 @@ fn print_config(options: &Options) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// `--toggle`: ask the daemon that is already running to flip its filter.
-fn toggle() -> ExitCode {
-    match control::ask(Verb::Toggle) {
+/// `--status`: ask the running daemon for its current policy and strength.
+fn ask_status() -> ExitCode {
+    match control::ask(Verb::Status) {
+        Ok(answer) => {
+            let status = answer.strip_prefix("ok ").unwrap_or(&answer);
+
+            println!("{status}");
+
+            ExitCode::SUCCESS
+        }
+        Err(message) => {
+            eprintln!("kveld: {message}");
+
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// `--toggle`, `--enable`, `--disable`: ask the running daemon to change state.
+fn ask_toggle(verb: Verb) -> ExitCode {
+    match control::ask(verb) {
         Ok(answer) => {
             let state = answer.strip_prefix("ok ").unwrap_or(&answer);
 
             println!("kveld: filter {state}");
+
+            ExitCode::SUCCESS
+        }
+        Err(message) => {
+            eprintln!("kveld: {message}");
+
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// `--set-temperature`: ask the running daemon to change colour temperature.
+fn ask_temperature(kelvin: i32) -> ExitCode {
+    match control::ask(Verb::Temperature(kelvin)) {
+        Ok(answer) => {
+            let value = answer.strip_prefix("ok ").unwrap_or(&answer);
+
+            println!("kveld: {value}");
 
             ExitCode::SUCCESS
         }
@@ -385,17 +429,53 @@ impl Daemon {
 
     fn answer(&self, request: control::Request) {
         match request.verb() {
+            Verb::Status => request.answer(format!("ok {}", self.status())),
             Verb::Toggle => request.answer(format!("ok {}", self.toggle())),
+            Verb::Enable => request.answer(format!("ok {}", self.set_enabled(true))),
+            Verb::Disable => request.answer(format!("ok {}", self.set_enabled(false))),
+            Verb::Temperature(kelvin) => {
+                request.answer(format!("ok temperature={}", self.set_temperature(kelvin)))
+            }
+            Verb::Mode(mode) => request.answer(format!("ok mode={}", self.set_mode(mode))),
         }
+    }
+
+    fn status(&self) -> String {
+        let config = self.config.borrow().clone();
+        let strength = runtime::current_strength(&config);
+        let active = config.enabled && strength > 0.0;
+
+        format!(
+            "enabled={} mode={} temperature={} active={} strength={:.2} start={:02}:{:02} end={:02}:{:02} transition={}",
+            config.enabled,
+            match config.mode {
+                Mode::Scheduled => "scheduled",
+                Mode::Always => "always",
+            },
+            config.temperature.clamp(MIN_TEMPERATURE, MAX_TEMPERATURE),
+            active,
+            strength,
+            config.start_minute / 60,
+            config.start_minute % 60,
+            config.end_minute / 60,
+            config.end_minute % 60,
+            config.transition_minutes,
+        )
     }
 
     /// Flip the filter in place.  No file is read, and none is written: the
     /// settings file belongs to the user, not to a keybinding.
     fn toggle(&self) -> &'static str {
+        let enabled = !self.config.borrow().enabled;
+
+        self.set_enabled(enabled)
+    }
+
+    fn set_enabled(&self, enabled: bool) -> &'static str {
         let config = {
             let mut config = self.config.borrow_mut();
 
-            config.enabled = !config.enabled;
+            config.enabled = enabled;
 
             config.clone()
         };
@@ -405,12 +485,52 @@ impl Daemon {
             "disabled"
         };
 
-        eprintln!("kveld: toggle: the filter is {state}");
+        eprintln!("kveld: control: the filter is {state}");
 
         self.use_config(config.clone());
         runtime::update(config);
 
         state
+    }
+
+    fn set_temperature(&self, kelvin: i32) -> i32 {
+        let config = {
+            let mut config = self.config.borrow_mut();
+
+            config.temperature = kelvin;
+            config.normalize();
+
+            config.clone()
+        };
+        let normalized = config.temperature;
+
+        eprintln!("kveld: control: temperature is {normalized} K");
+
+        self.use_config(config.clone());
+        runtime::update(config);
+
+        normalized
+    }
+
+    fn set_mode(&self, mode: Mode) -> &'static str {
+        let config = {
+            let mut config = self.config.borrow_mut();
+
+            config.mode = mode;
+
+            config.clone()
+        };
+        let name = match config.mode {
+            Mode::Scheduled => "scheduled",
+            Mode::Always => "always",
+        };
+
+        eprintln!("kveld: control: mode is {name}");
+
+        self.use_config(config.clone());
+        runtime::update(config);
+
+        name
     }
 }
 
@@ -437,7 +557,11 @@ fn current() -> Option<Rc<Daemon>> {
 enum Action {
     Run,
     PrintConfig,
+    Status,
     Toggle,
+    Enable,
+    Disable,
+    SetTemperature(i32),
     Help,
     Version,
 }
@@ -538,7 +662,15 @@ impl Options {
                     options.config = PathBuf::from(value(&name, inline, &mut arguments)?);
                 }
                 "--print-config" => options.action = Action::PrintConfig,
+                "--status" => options.action = Action::Status,
                 "--toggle" => options.action = Action::Toggle,
+                "--enable" => options.action = Action::Enable,
+                "--disable" => options.action = Action::Disable,
+                "--set-temperature" => {
+                    let kelvin =
+                        number(&value(&name, inline, &mut arguments)?, "--set-temperature")?;
+                    options.action = Action::SetTemperature(kelvin);
+                }
                 "-h" | "--help" => options.action = Action::Help,
                 "-V" | "--version" => options.action = Action::Version,
                 other => return Err(format!("unknown option '{other}'; try --help")),
@@ -690,7 +822,14 @@ mod tests {
 
     #[test]
     fn the_two_verbs_are_actions() {
+        assert_eq!(parse(&["--status"]).unwrap().action, Action::Status);
         assert_eq!(parse(&["--toggle"]).unwrap().action, Action::Toggle);
+        assert_eq!(parse(&["--enable"]).unwrap().action, Action::Enable);
+        assert_eq!(parse(&["--disable"]).unwrap().action, Action::Disable);
+        assert_eq!(
+            parse(&["--set-temperature", "2900"]).unwrap().action,
+            Action::SetTemperature(2900)
+        );
         assert_eq!(
             parse(&["--print-config"]).unwrap().action,
             Action::PrintConfig
